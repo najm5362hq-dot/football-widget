@@ -987,11 +987,11 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
   <button class="ib p" id="save" aria-label="Save"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button>
 </div>
 <div class="lbl">Competitions</div>
-<div class="field" id="cField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="cq" type="search" placeholder="Search competition" autocomplete="off" autocorrect="off"><button class="clr hide" id="cClr" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="field" id="cField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="cq" type="search" aria-label="Search competition" placeholder="Search competition" autocomplete="off" autocorrect="off"><button class="clr hide" id="cClr" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="list hide" id="cResults"></div>
 <div class="chips" id="cChips"></div>
 <div class="lbl">Teams</div>
-<div class="field" id="qField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="q" placeholder="Search team or country" autocomplete="off" autocorrect="off"><button class="plus" id="add" aria-label="Add team"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="field" id="qField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="q" aria-label="Search team or country" placeholder="Search team or country" autocomplete="off" autocorrect="off"><button class="plus" id="add" aria-label="Add team"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div class="list hide" id="results"></div>
 <div class="chips" id="chips"></div>
 <div class="hint">Tap a team to make it the default. Each widget can show another team: long press it, Edit Widget, Parameter.</div>
@@ -1052,6 +1052,7 @@ $('cq').onkeydown=e=>{if(e.key==='Enter'){const h=compHits();if(h[0]&&$('cq').va
 $('cField').onclick=e=>{if(e.target.closest('#cClr'))return;$('cq').focus()};
 $('cClr').onclick=e=>{e.stopPropagation();if($('cq').value){$('cq').value='';$('cq').focus();renderComps()}else{cOpen=false;$('cq').blur();renderComps()}};
 $('cResults').onmousedown=e=>e.preventDefault();
+document.addEventListener('focusin',e=>{if(cOpen&&!e.target.closest('#cField')&&!e.target.closest('#cResults')){cOpen=false;$('cq').value='';renderComps()}});
 $('cResults').onclick=e=>{const o=e.target.closest('.copt');if(o)toggleComp(o.dataset.c)};
 $('cChips').onclick=e=>{const b=e.target.closest('[data-rmc]');if(b)toggleComp(b.dataset.rmc)};
 document.addEventListener('click',e=>{if(cOpen&&!e.target.closest('#cField')&&!e.target.closest('#cResults')&&!e.target.closest('#cChips')){cOpen=false;$('cq').value='';renderComps()}});

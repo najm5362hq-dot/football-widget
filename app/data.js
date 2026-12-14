@@ -134,13 +134,19 @@
   // Team list of a competition. Only the short list is saved, not the whole feed.
   const TEAMS_KEY = 'mc:teams:';
   const TEAMS_MEM = {};
-  async function leagueTeams(lg) {
-    if (TEAMS_MEM[lg]) return TEAMS_MEM[lg];
+  const TEAMS_PENDING = {};
+  // One request per competition at a time, however often it is asked for.
+  function leagueTeams(lg) {
+    if (TEAMS_MEM[lg]) return Promise.resolve(TEAMS_MEM[lg]);
+    if (!TEAMS_PENDING[lg]) TEAMS_PENDING[lg] = loadTeams(lg).finally(() => { delete TEAMS_PENDING[lg]; });
+    return TEAMS_PENDING[lg];
+  }
+  async function loadTeams(lg) {
     let hit = null;
     try { hit = JSON.parse(localStorage.getItem(TEAMS_KEY + lg) || 'null'); } catch (e) { hit = null; }
     if (hit && Date.now() - hit.t < 7 * 24 * 3600000) return (TEAMS_MEM[lg] = hit.l);
     try {
-      const j = await getJSON(SITE + lg + '/teams', 0, true, true);
+      const j = await getJSON(SITE + lg + '/teams', 60, false, true);
       const arr = (((j.sports || [])[0] || {}).leagues || [])[0];
       const l = ((arr && arr.teams) || []).map(x => x.team).filter(Boolean).map(t => ({
         id: String(t.id), league: lg, name: t.shortDisplayName || t.displayName, full: t.displayName,

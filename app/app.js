@@ -262,8 +262,8 @@
       <button class="sbtn" data-del="${esc(t.id)}" aria-label="Remove" ${S.teams.length < 2 ? 'disabled' : ''}>${I.x}</button></div>`).join('');
     view.innerHTML = topBar('Teams', 'Clubs you follow') +
       `<div class="tile">${list}</div>` +
-      `<div class="tile">${head(I.plus.replace('<svg', '<svg class="ic"'), 'Add a club')}<label class="search">${I.search}<input id="q" type="search" placeholder="Search team or country" autocomplete="off" value="${esc(state.query)}"></label><div id="results"></div></div>` +
-      `<div class="tile">${head(I.cup, 'Competitions')}<label class="search" id="cField">${I.search}<input id="cq" type="search" placeholder="Search competition" autocomplete="off" value="${esc(state.cquery)}"><button class="clr${state.copen ? '' : ' hide'}" id="cClr" aria-label="Close">${I.x}</button></label><div id="cResults"></div><div class="cchips" id="cChips"></div></div>` +
+      `<div class="tile">${head(I.plus.replace('<svg', '<svg class="ic"'), 'Add a club')}<label class="search">${I.search}<input id="q" type="search" aria-label="Search team or country" placeholder="Search team or country" autocomplete="off" value="${esc(state.query)}"></label><div id="results"></div></div>` +
+      `<div class="tile">${head(I.cup, 'Competitions')}<label class="search" id="cField">${I.search}<input id="cq" type="search" aria-label="Search competition" placeholder="Search competition" autocomplete="off" value="${esc(state.cquery)}"><button class="clr${state.copen ? '' : ' hide'}" id="cClr" aria-label="Close">${I.x}</button></label><div id="cResults"></div><div class="cchips" id="cChips"></div></div>` +
       `<div class="tile">${head(I.auto.replace('<svg', '<svg class="ic"'), 'Theme')}<div class="seg">${['auto', 'light', 'dark'].map(m => `<button class="${S.theme === m ? 'on' : ''}" data-setTheme="${m}" aria-label="${m}">${I[m === 'light' ? 'sun' : m === 'dark' ? 'moon' : 'auto']}</button>`).join('')}</div></div>` +
       `<div class="note">Data: ESPN public scores feed. Times in your phone's time zone.</div>`;
     const q = document.getElementById('q');
@@ -273,8 +273,10 @@
     cq.addEventListener('input', () => { state.cquery = cq.value; state.copen = true; showComps(); });
     cq.addEventListener('keydown', e => { if (e.key === 'Enter') { const h = compHits(); if (h[0] && state.cquery.trim()) toggleComp(h[0].id); state.cquery = ''; cq.value = ''; showComps(); } });
     document.getElementById('cResults').addEventListener('mousedown', e => e.preventDefault());
+    q.addEventListener('focus', () => { if (state.copen) { state.copen = false; state.cquery = ''; cq.value = ''; showComps(); } });
     showResults();
     showComps();
+    S.comps.forEach(lg => FD.leagueTeams(lg).catch(() => null)); // ready before you type
   }
   function compHits() {
     const q = norm(state.cquery.trim());
