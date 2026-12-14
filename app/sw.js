@@ -1,5 +1,5 @@
 /* My Clubs service worker: app shell offline, live data from the network first. */
-const SHELL = 'mc-shell-v6';
+const SHELL = 'mc-shell-v7';
 const DATA = 'mc-data-v2';
 const LOGOS = 'mc-logos-v1';
 const FILES = ['./', 'index.html', 'app.css', 'data.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
@@ -14,6 +14,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Team lists go straight to ESPN (the app keeps its own copy); passing them through here fails in some browsers.
+  if (url.hostname === 'site.api.espn.com' && url.pathname.endsWith('/teams')) return;
   if (url.hostname === 'site.api.espn.com') {
     e.respondWith(fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(DATA).then(x => x.put(req, c)); } return r; }).catch(() => caches.match(req)));
     return;
