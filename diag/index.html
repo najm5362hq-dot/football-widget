@@ -1,0 +1,13 @@
+<!doctype html><meta name="viewport" content="width=device-width"><pre id="o">running</pre><script>
+const lg='aff.championship';
+const U=[
+'https://site.api.espn.com/apis/site/v2/sports/soccer/'+lg+'/teams',
+'https://site.web.api.espn.com/apis/site/v2/sports/soccer/'+lg+'/teams',
+'https://site.api.espn.com/apis/v2/sports/soccer/'+lg+'/standings',
+'https://sports.core.api.espn.com/v2/sports/soccer/leagues/'+lg+'/teams?limit=100',
+'https://site.api.espn.com/apis/site/v2/sports/soccer/'+lg+'/scoreboard',
+'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams',
+'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams?cb=1',
+];
+(async()=>{let s='';for(const u of U){try{const r=await fetch(u,{cache:'no-store'});const t=await r.text();s+='OK '+r.status+' '+t.length+' '+u+'\n'}catch(e){s+='FAIL '+e+' '+u+'\n'}document.getElementById('o').textContent=s}})();
+</script>
