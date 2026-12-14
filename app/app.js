@@ -365,6 +365,14 @@
     if (d.act === 'refresh') { if (state.busy) return; state.busy = true; b.classList.add('spin'); try { await render(true); } finally { state.busy = false; document.querySelectorAll('[data-act="refresh"]').forEach(x => x.classList.remove('spin')); } }
   });
 
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // A new version takes over: reload once so you see it now, not on the next open.
+    const hadSW = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+  }
   render();
 })();
