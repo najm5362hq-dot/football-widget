@@ -13,14 +13,18 @@
 */
 
 const APP = 'TilesFootball';
-const VERSION = '1.3'; // TILES_FOOTBALL_SCRIPT
+const VERSION = '1.4'; // TILES_FOOTBALL_SCRIPT
 const LEAGUES = [
   { id: 'esp.1', name: 'La Liga', short: 'La Liga' },
   { id: 'eng.1', name: 'Premier League', short: 'EPL' },
   { id: 'ita.1', name: 'Serie A', short: 'Serie A' },
   { id: 'ger.1', name: 'Bundesliga', short: 'Bundesliga' },
   { id: 'fra.1', name: 'Ligue 1', short: 'Ligue 1' },
+  { id: 'uefa.champions', name: 'Champions League', short: 'UCL', cup: true },
+  { id: 'uefa.europa', name: 'Europa League', short: 'UEL', cup: true },
+  { id: 'uefa.europa.conf', name: 'Conference League', short: 'UECL', cup: true },
 ];
+const CUPS = LEAGUES.filter(l => l.cup).map(l => l.id);
 const LEAGUE_SHORT = Object.fromEntries(LEAGUES.map(l => [l.id, l.short]));
 const LEAGUE_NAME = Object.fromEntries(LEAGUES.map(l => [l.id, l.name]));
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
@@ -34,8 +38,8 @@ const CREST = {
 const PALETTE = ['#4F46E5', '#0D9488', '#D97706', '#2563EB', '#9333EA', '#DB2777', '#059669', '#B45309', '#0891B2', '#7C3AED', '#DC2626', '#475569'];
 
 const DEFAULTS = {
-  v: 1,
-  leagues: ['esp.1', 'eng.1'],
+  v: 2,
+  leagues: ['esp.1', 'eng.1', ...CUPS],
   teams: [
     { id: '83', league: 'esp.1', name: 'Barcelona', full: 'Barcelona', abbr: 'BAR' },
     { id: '86', league: 'esp.1', name: 'Real Madrid', full: 'Real Madrid', abbr: 'RMA' },
@@ -65,6 +69,8 @@ function loadSettings() {
   try {
     if (fm.fileExists(SETTINGS)) {
       const s = JSON.parse(fm.readString(SETTINGS));
+      // v2 adds the European cups: switch them on for existing setups.
+      if ((s.v || 1) < 2) { s.leagues = [...new Set([...(s.leagues || []), ...CUPS])]; s.v = 2; }
       return { ...clone(DEFAULTS), ...s, show: { ...DEFAULTS.show, ...(s.show || {}) } };
     }
   } catch (e) { console.warn('settings: ' + e); }
@@ -150,7 +156,7 @@ async function leagueTeams(lg) {
   }));
 }
 
-function parseEvent(ev, myId, lookup) {
+function parseEvent(ev, myId, lookup, lg) {
   const comp = (ev.competitions || [])[0] || {};
   const st = (comp.status && comp.status.type) || (ev.status && ev.status.type) || {};
   const cs = comp.competitors || [];
@@ -167,7 +173,10 @@ function parseEvent(ev, myId, lookup) {
     home: team(home), away: team(away), hs: num(home.score), as: num(away.score),
     isHome: me.homeAway === 'home', opp: team(op), me: myId, scorers: null,
     round: (ev.week && ev.week.text) || '',
+    league: (ev.league && ev.league.slug) || lg,
   };
+  e.cup = CUPS.includes(e.league) ? LEAGUE_SHORT[e.league] : '';
+  if (e.cup) e.round = e.cup;
   setResult(e);
   return e;
 }
@@ -253,24 +262,28 @@ async function topScorer(lg, myId) {
 async function loadData(t, s) {
   const lg = t.league, id = t.id, now = Date.now();
   const lookup = {};
-  try { (await leagueTeams(lg)).forEach(x => { lookup[x.id] = x; }); } catch (e) { console.warn('teams: ' + e); }
-
-  const [past, fut] = await Promise.all([
-    getJSON(`${SITE}${lg}/teams/${id}/schedule`, 30).catch(e => { console.warn(e); return null; }),
-    getJSON(`${SITE}${lg}/teams/${id}/schedule?fixture=true`, 180).catch(e => { console.warn(e); return null; }),
+  // One feed holds the club's league and cup matches. The league feed is the fallback.
+  const sched = (q, ttl) => getJSON(`${SITE}all/teams/${id}/schedule${q}`, ttl)
+    .catch(() => getJSON(`${SITE}${lg}/teams/${id}/schedule${q}`, ttl))
+    .catch(e => { console.warn(e); return null; });
+  const [teamsList, past, fut] = await Promise.all([
+    leagueTeams(lg).catch(e => { console.warn('teams: ' + e); return []; }),
+    sched('', 30), sched('?fixture=true', 180),
   ]);
+  teamsList.forEach(x => { lookup[x.id] = x; });
   if (!past && !fut) throw new Error('offline');
 
+  const show = new Set([lg, ...(s.leagues || []).filter(l => CUPS.includes(l))]);
   const byId = {};
   for (const ev of [...((past && past.events) || []), ...((fut && fut.events) || [])]) {
-    const e = parseEvent(ev, id, lookup);
-    if (e && (!byId[e.id] || e.completed)) byId[e.id] = e;
+    const e = parseEvent(ev, id, lookup, lg);
+    if (e && show.has(e.league) && (!byId[e.id] || e.completed)) byId[e.id] = e;
   }
   const evs = Object.values(byId);
 
   // A match that should be on now: check it every few minutes.
   const hot = evs.find(e => !(e.state === 'post' && e.completed) && e.date.getTime() <= now + 5 * 60000 && e.date.getTime() >= now - 3 * 3600000);
-  if (hot) { try { await matchDetails(hot, lg, lookup, 2); } catch (e) { console.warn(e); } }
+  if (hot) { try { await matchDetails(hot, hot.league, lookup, 2); } catch (e) { console.warn(e); } }
 
   const live = evs.find(e => e.state === 'in') || null;
   const done = evs.filter(e => e.state === 'post' && e.completed).sort((a, b) => b.date - a.date);
@@ -279,7 +292,7 @@ async function loadData(t, s) {
   const last = done[0] || null;
   if (last && !last.scorers && (s.show.scorers || s.show.last)) {
     const fresh = now - last.date.getTime() < 6 * 3600000;
-    try { await matchDetails(last, lg, lookup, fresh ? 10 : 720); } catch (e) { console.warn(e); }
+    try { await matchDetails(last, last.league, lookup, fresh ? 10 : 720); } catch (e) { console.warn(e); }
   }
 
   const D = {
@@ -288,13 +301,13 @@ async function loadData(t, s) {
     form: done.slice(0, 5).reverse().map(e => e.res).filter(Boolean),
     table: null, me: null, top: null,
   };
-  if (s.show.standings || s.show.goals) {
-    try {
-      D.table = await standings(lg, lookup);
-      D.me = D.table.find(r => r.team.id === id) || null;
-    } catch (e) { console.warn('table: ' + e); }
-  }
-  if (s.show.topScorer) { try { D.top = await topScorer(lg, id); } catch (e) { console.warn('top: ' + e); } }
+  // Table and top scorer load side by side.
+  await Promise.all([
+    (s.show.standings || s.show.goals) ? standings(lg, lookup).then(tb => {
+      D.table = tb; D.me = tb.find(r => r.team.id === id) || null;
+    }).catch(e => console.warn('table: ' + e)) : null,
+    s.show.topScorer ? topScorer(lg, id).then(x => { D.top = x; }).catch(e => console.warn('top: ' + e)) : null,
+  ]);
 
   // When to refresh next.
   let mins = 30;
@@ -474,7 +487,7 @@ function ordinal(n) {
   return n + (v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th');
 }
 const score = e => (e.hs == null || e.as == null ? 'vs' : `${e.hs} - ${e.as}`);
-const status = e => (e.state === 'in' ? e.detail || 'Live' : `FT · ${fDay(e.date)}`);
+const status = e => (e.state === 'in' ? e.detail || 'Live' : `${e.cup || 'FT'} · ${fDay(e.date)}`);
 const resultOf = D => D.live || D.last;
 // Taps open the My Clubs app on this club. Match cards inside the app open a Google search.
 const APP_URL = 'https://najm5362hq-dot.github.io/football-widget/app/';
@@ -494,7 +507,7 @@ function nextTile(p, D, big) {
   s.setPadding(11, 12, 11, 12);
   const hd = hstack(s, 5);
   sym(hd, 'calendar', 11, W);
-  txt(hd, big && N.round ? `Next · ${N.round}` : 'Next', 11, 'semibold', W, { opacity: 0.9, scale: 0.8 });
+  txt(hd, N.cup ? `Next · ${N.cup}` : big && N.round ? `Next · ${N.round}` : 'Next', 11, 'semibold', W, { opacity: 0.9, scale: 0.8 });
   hd.addSpacer();
   const pill = hstack(hd); pill.setPadding(2, 7, 2, 7); pill.cornerRadius = 8; pill.backgroundColor = new Color('#FFFFFF', 0.18);
   txt(pill, N.isHome ? 'Home' : 'Away', 10, 'semibold', W);
@@ -509,7 +522,7 @@ function nextTile(p, D, big) {
     const c = hstack(r, 6); crests(c, 30);
     const nm = vstack(r, 1);
     txt(nm, `vs ${N.opp.name}`, 13, 'bold', W, { scale: 0.7 });
-    txt(nm, D.leagueName, 11, 'medium', W, { opacity: 0.85 });
+    txt(nm, LEAGUE_NAME[N.league] || D.leagueName, 11, 'medium', W, { opacity: 0.85 });
     const tm = vstack(r, 0);
     const a = hstack(tm); a.addSpacer(); txt(a, fTime(N.date), 22, 'heavy', W, { scale: 0.7 });
     const b = hstack(tm); b.addSpacer(); txt(b, fDay(N.date), 11, 'semibold', W, { opacity: 0.85 });
@@ -586,7 +599,7 @@ function scorersTile(p, D) {
   const e = resultOf(D);
   const t = tile(p);
   t.url = matchURL(e);
-  head(t, 'soccerball', 'Goal scorers', h => txt(h, LEAGUE_SHORT[D.league] || '', 10, 'semibold', C('sub')));
+  head(t, 'soccerball', 'Goal scorers', h => txt(h, LEAGUE_SHORT[(e && e.league) || D.league] || '', 10, 'semibold', C('sub')));
   t.addSpacer(6);
   const l = vstack(t, 3);
   scorerRows(l, e, 4, 13);
@@ -786,7 +799,8 @@ async function buildWidget(size, param) {
 
 async function allTeams() {
   const lists = await Promise.all(LEAGUES.map(l => leagueTeams(l.id).catch(() => [])));
-  return lists.flat().map(t => ({ id: t.id, league: t.league, name: t.name, full: t.full, abbr: t.abbr, color: crestColor(t.id, t.abbr, t.color, t.alt) }));
+  const seen = new Set();
+  return lists.flat().filter(t => !seen.has(t.id) && seen.add(t.id)).map(t => ({ id: t.id, league: t.league, name: t.name, full: t.full, abbr: t.abbr, color: crestColor(t.id, t.abbr, t.color, t.alt) }));
 }
 
 async function setupScreen() {

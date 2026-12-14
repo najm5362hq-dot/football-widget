@@ -8,7 +8,11 @@
     { id: 'ita.1', name: 'Serie A', short: 'Serie A' },
     { id: 'ger.1', name: 'Bundesliga', short: 'Bundesliga' },
     { id: 'fra.1', name: 'Ligue 1', short: 'Ligue 1' },
+    { id: 'uefa.champions', name: 'Champions League', short: 'UCL', cup: true },
+    { id: 'uefa.europa', name: 'Europa League', short: 'UEL', cup: true },
+    { id: 'uefa.europa.conf', name: 'Conference League', short: 'UECL', cup: true },
   ];
+  const CUPS = LEAGUES.filter(l => l.cup).map(l => l.id);
   const LEAGUE_NAME = Object.fromEntries(LEAGUES.map(l => [l.id, l.name]));
   const LEAGUE_SHORT = Object.fromEntries(LEAGUES.map(l => [l.id, l.short]));
   const CREST = {
@@ -22,7 +26,8 @@
   function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 
   // Cached fetch: fresh cache, else network, else stale cache.
-  async function getJSON(url, maxMinutes, force) {
+  // Big feeds stay in memory only; the parsed club snapshot is what gets saved.
+  async function getJSON(url, maxMinutes, force, memOnly) {
     const key = PREFIX + hash(url);
     let hit = mem[key];
     if (!hit) { try { hit = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { hit = null; } }
@@ -33,7 +38,7 @@
       const j = await r.json();
       const rec = { t: Date.now(), j };
       mem[key] = rec;
-      try { localStorage.setItem(key, JSON.stringify(rec)); } catch (e) { prune(); }
+      if (!memOnly) { try { localStorage.setItem(key, JSON.stringify(rec)); } catch (e) { prune(); } }
       return j;
     } catch (e) {
       if (hit) return hit.j;
@@ -104,12 +109,13 @@
     const away = cs.find(c => c.homeAway === 'away') || cs[1];
     const team = c => mkTeam(c.team || { id: c.id }, lookup);
     const e = {
-      id: String(ev.id), date: new Date(ev.date), league: lg,
+      id: String(ev.id), date: new Date(ev.date), league: (ev.league && ev.league.slug) || lg,
       state: st.state, completed: !!st.completed, detail: st.shortDetail || st.detail || '',
       home: team(home), away: team(away), hs: num(home.score), as: num(away.score),
       isHome: me.homeAway === 'home', opp: team(op), me: myId, scorers: null,
       round: (ev.week && ev.week.text) || '',
     };
+    e.cup = CUPS.includes(e.league) ? LEAGUE_SHORT[e.league] : '';
     setResult(e);
     return e;
   }
@@ -180,41 +186,67 @@
     return { name: cleanName(mine.athlete), goals: num(mine.value) };
   }
 
-  // Everything the club page needs for one club.
-  async function club(t, force) {
+  // Everything the club page needs for one club: league and cup matches together.
+  async function club(t, force, cups) {
     const lg = t.league, id = t.id, now = Date.now();
-    const lookup = await lookupFor(lg);
-    const [past, fut] = await Promise.all([
-      getJSON(`${SITE}${lg}/teams/${id}/schedule`, force ? 0 : 15).catch(() => null),
-      getJSON(`${SITE}${lg}/teams/${id}/schedule?fixture=true`, force ? 0 : 120).catch(() => null),
-    ]);
+    const sched = (q, ttl) => getJSON(`${SITE}all/teams/${id}/schedule${q}`, force ? 0 : ttl, false, true)
+      .catch(() => getJSON(`${SITE}${lg}/teams/${id}/schedule${q}`, force ? 0 : ttl, false, true))
+      .catch(() => null);
+    const [lookup, past, fut] = await Promise.all([lookupFor(lg), sched('', 15), sched('?fixture=true', 120)]);
     if (!past && !fut) throw new Error('offline');
+    const show = new Set([lg, ...(cups || CUPS)]);
     const byId = {};
     for (const ev of [...((past && past.events) || []), ...((fut && fut.events) || [])]) {
       const e = parseEvent(ev, id, lookup, lg);
-      if (e && (!byId[e.id] || e.completed)) byId[e.id] = e;
+      if (e && show.has(e.league) && (!byId[e.id] || e.completed)) byId[e.id] = e;
     }
     const evs = Object.values(byId);
     const hot = evs.find(e => !(e.state === 'post' && e.completed) && e.date.getTime() <= now + 5 * 60000 && e.date.getTime() >= now - 3 * 3600000);
-    if (hot) { try { await matchDetails(hot, lookup, 1); } catch (e) { /* keep schedule data */ } }
+    const done0 = evs.filter(e => e.state === 'post' && e.completed).sort((a, b) => b.date - a.date);
+    const last0 = done0[0];
+    const out = {
+      team: mkTeam({ id, shortDisplayName: t.name, abbreviation: t.abbr }, lookup),
+      league: lg, live: null, next: null, upcoming: [], last: null, results: [], form: [],
+      table: null, me: null, top: null,
+    };
+    // Scores, table and top scorer all load at the same time.
+    await Promise.all([
+      hot ? matchDetails(hot, lookup, 1).catch(() => null) : null,
+      last0 && last0 !== hot ? matchDetails(last0, lookup, now - last0.date.getTime() < 6 * 3600000 ? 10 : 720).catch(() => null) : null,
+      standings(lg).then(tb => { out.table = tb; out.me = tb.find(r => r.team.id === id) || null; }).catch(() => null),
+      topScorer(lg, id).then(x => { out.top = x; }).catch(() => null),
+    ]);
     const live = evs.find(e => e.state === 'in') || null;
     const done = evs.filter(e => e.state === 'post' && e.completed).sort((a, b) => b.date - a.date);
     const upcoming = evs.filter(e => e.state === 'pre' && e.date.getTime() > now - 3 * 3600000 && e !== live).sort((a, b) => a.date - b.date);
     const last = done[0] || null;
-    if (last && !last.scorers) {
-      const fresh = now - last.date.getTime() < 6 * 3600000;
-      try { await matchDetails(last, lookup, fresh ? 10 : 720); } catch (e) { /* no scorers */ }
-    }
-    const out = {
-      team: mkTeam({ id, shortDisplayName: t.name, abbreviation: t.abbr }, lookup),
-      league: lg, live, next: upcoming[0] || null, upcoming, last, results: done,
-      form: done.slice(0, 5).reverse().map(e => e.res).filter(Boolean),
-      table: null, me: null, top: null,
-    };
-    try { out.table = await standings(lg); out.me = out.table.find(r => r.team.id === id) || null; } catch (e) { /* no table */ }
-    try { out.top = await topScorer(lg, id); } catch (e) { /* no scorer */ }
+    if (last && !last.scorers && last !== last0) { try { await matchDetails(last, lookup, 10); } catch (e) { /* no scorers */ } }
+    Object.assign(out, { live, next: upcoming[0] || null, upcoming, last, results: done, form: done.slice(0, 5).reverse().map(e => e.res).filter(Boolean) });
     return out;
   }
 
-  window.FD = { LEAGUES, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
+  // Saved copy of each club page, shown at once on the next open.
+  const SNAP = 'mc:snap:';
+  function saveSnap(id, d) {
+    const small = { ...d, results: d.results.slice(0, 8), upcoming: d.upcoming.slice(0, 6) };
+    try { localStorage.setItem(SNAP + id, JSON.stringify({ t: Date.now(), d: small })); } catch (e) { prune(); }
+  }
+  function loadSnap(id) {
+    try {
+      const r = JSON.parse(localStorage.getItem(SNAP + id) || 'null', (k, v) => (k === 'date' && typeof v === 'string' ? new Date(v) : v));
+      if (!r || !r.d) return null;
+      const d = r.d, byId = {};
+      [...d.results, ...d.upcoming].forEach(e => { byId[e.id] = e; });
+      if (d.last && byId[d.last.id]) d.last = byId[d.last.id];
+      if (d.next && byId[d.next.id]) d.next = byId[d.next.id];
+      return r;
+    } catch (e) { return null; }
+  }
+  function dropSnaps() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(SNAP)) keys.push(k); }
+    keys.forEach(k => localStorage.removeItem(k));
+  }
+
+  window.FD = { LEAGUES, CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
 })();

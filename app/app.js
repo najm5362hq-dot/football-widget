@@ -10,6 +10,7 @@
     ],
     fav: '83',
     theme: 'auto',
+    cups: FD.CUPS.slice(),
   };
   const S = load();
   const params = new URLSearchParams(location.search);
@@ -23,6 +24,8 @@
     filter: 'all', tableLg: null, addLg: 'esp.1', query: '', clubs: {}, busy: false,
   };
   const view = document.getElementById('view');
+  // Show the last saved data straight away, then refresh it.
+  [...S.teams, ...extra].forEach(t => { const r = FD.loadSnap(t.id); if (r) state.clubs[t.id] = { d: r.d, at: 0 }; });
 
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.teams)) return { ...DEFAULTS, ...s }; } catch (e) { /* defaults */ }
@@ -63,6 +66,7 @@
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    cup: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>',
   };
   const ordinal = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
@@ -93,9 +97,21 @@
     const t = teamOf(id);
     if (!t) return null;
     if (!force && state.clubs[id] && Date.now() - state.clubs[id].at < 60000) return state.clubs[id].d;
-    const d = await FD.club(t, force);
-    state.clubs[id] = { d, at: Date.now() };
-    return d;
+    if (!force && pending[id]) return pending[id];
+    pending[id] = FD.club(t, force, S.cups).then(d => {
+      state.clubs[id] = { d, at: Date.now() };
+      FD.saveSnap(id, d);
+      return d;
+    }).finally(() => { delete pending[id]; });
+    return pending[id];
+  }
+  const pending = {};
+  // Load the other clubs in the background so switching is instant.
+  let warmed = false;
+  function warmOthers() {
+    if (warmed) return;
+    warmed = true;
+    S.teams.filter(t => t.id !== state.team).forEach(t => { if (!state.clubs[t.id] || !state.clubs[t.id].at) getClub(t.id).catch(() => {}); });
   }
 
   // ---------- parts ----------
@@ -112,12 +128,12 @@
     const sides = `<div class="side">${crest(e.home, 48, !D.live)}<span>${esc(e.home.name)}</span></div>`;
     const sidesB = `<div class="side">${crest(e.away, 48, !D.live)}<span>${esc(e.away.name)}</span></div>`;
     if (D.live) {
-      return `<a class="hero live" href="${matchLink(e)}" target="_blank" rel="noopener"><div class="head"><span class="l"><span class="dot"></span>LIVE ${esc(e.detail || '')}</span><span class="muted">${esc(lgName(D.league))}</span></div>
+      return `<a class="hero live" href="${matchLink(e)}" target="_blank" rel="noopener"><div class="head"><span class="l"><span class="dot"></span>LIVE ${esc(e.detail || '')}</span><span class="muted">${esc(lgName(e.league))}</span></div>
         <div class="vs">${sides}<div class="mid"><span class="big">${e.hs ?? 0} - ${e.as ?? 0}</span></div>${sidesB}</div>
         ${e.scorers && e.scorers.length ? `<div class="line">${esc(e.scorers.map(s => `${s.name} ${s.min}`).join(', '))}</div>` : ''}</a>`;
     }
-    const round = e.round ? ` · ${e.round}` : '';
-    return `<a class="hero" href="${matchLink(e)}" target="_blank" rel="noopener"><div class="head"><span class="l">${I.cal}Next · ${esc(lgShort(D.league))}${esc(round)}</span><span class="pill">${e.isHome ? 'Home' : 'Away'}</span></div>
+    const round = !e.cup && e.round ? ` · ${e.round}` : '';
+    return `<a class="hero" href="${matchLink(e)}" target="_blank" rel="noopener"><div class="head"><span class="l">${I.cal}Next · ${esc(lgShort(e.league))}${esc(round)}</span><span class="pill">${e.isHome ? 'Home' : 'Away'}</span></div>
       <div class="vs">${sides}<div class="mid"><span class="big">${fTime(e.date)}</span><span class="s">${esc(fDay(e.date))}</span><span class="s">${esc(countdown(e.date))}</span></div>${sidesB}</div></a>`;
   }
   const scorerList = (e, mine) => (e.scorers && e.scorers.length
@@ -126,7 +142,7 @@
   function lastTile(D) {
     const e = D.last;
     if (!e) return '';
-    return `<a class="tile" href="${matchLink(e)}" target="_blank" rel="noopener">${head(I.hist, 'Last result', `<span style="display:flex;align-items:center;gap:6px"><span class="muted">FT · ${esc(fDay(e.date))}</span>${e.res ? `<span class="badge ${e.res}">${e.res}</span>` : ''}</span>`)}
+    return `<a class="tile" href="${matchLink(e)}" target="_blank" rel="noopener">${head(I.hist, 'Last result', `<span style="display:flex;align-items:center;gap:6px"><span class="muted">${esc(e.cup || 'FT')} · ${esc(fDay(e.date))}</span>${e.res ? `<span class="badge ${e.res}">${e.res}</span>` : ''}</span>`)}
       <div class="result"><div class="score">${crest(e.home, 30)}<span class="n">${e.hs ?? '-'} - ${e.as ?? '-'}</span>${crest(e.away, 30)}</div><div class="scorers">${scorerList(e, D.team.id)}</div></div></a>`;
   }
   function minis(D) {
@@ -157,6 +173,7 @@
       if (state.tab !== 'home' || state.team !== t.id) return;
       view.innerHTML = topBar(t.name, D.me ? `${lgName(t.league)} · ${ordinal(D.me.rank)} · ${D.me.pts} pts` : lgName(t.league)) + rail() + homeBody(D);
       schedule(D.live ? 60 : 300);
+      warmOthers();
     } catch (e) {
       if (!cached) view.innerHTML = topBar(t.name, lgName(t.league)) + rail() + errorBox('Check your internet connection.');
       schedule(120);
@@ -167,18 +184,9 @@
   async function matches(force) {
     const chips = `<div class="chips"><button class="fchip${state.filter === 'all' ? ' on' : ''}" data-filter="all">All</button>${S.teams.map(t => `<button class="fchip${state.filter === t.id ? ' on' : ''}" data-filter="${esc(t.id)}">${crest({ ...t, color: (FD.CREST[t.id] || [])[1] }, 20)}${esc(t.abbr || t.name)}</button>`).join('')}</div>`;
     const ids = state.filter === 'all' ? S.teams.map(t => t.id) : [state.filter];
-    view.innerHTML = topBar('Matches', 'All your clubs') + chips + `<div class="skel" style="height:120px"></div><div class="skel" style="height:90px"></div>`;
-    const ds = (await Promise.all(ids.map(id => getClub(id, force).catch(() => null)))).filter(Boolean);
-    if (state.tab !== 'matches') return;
-    if (!ds.length) { view.innerHTML = topBar('Matches', 'All your clubs') + chips + errorBox('Check your internet connection.'); return; }
+    const filter = state.filter;
+    const still = () => state.tab === 'matches' && state.filter === filter;
     const mine = new Set(S.teams.map(t => t.id));
-    const seen = new Set();
-    const uniq = arr => arr.filter(e => { if (!e) return false; const k2 = e.home.id + '-' + e.away.id + '-' + e.date.toISOString().slice(0, 10); if (seen.has(e.id) || seen.has(k2)) return false; seen.add(e.id); seen.add(k2); return true; });
-    const live = uniq(ds.map(d => d.live));
-    const up = uniq(ds.flatMap(d => d.upcoming.slice(0, 2))).sort((a, b) => a.date - b.date);
-    const res = uniq(ds.flatMap(d => d.results.slice(0, 3))).sort((a, b) => b.date - a.date);
-    await Promise.all(res.map(async e => { if (!e.scorers) { try { await FD.matchDetails(e, await FD.lookupFor(e.league), 720); } catch (x) { /* skip */ } } }));
-    if (state.tab !== 'matches') return;
     const side = (t, r) => `<span class="tm${r ? ' r' : ''}${mine.has(t.id) ? ' mine' : ''}">${r ? `<span>${esc(t.name)}</span>${crest(t, 26)}` : `${crest(t, 26)}<span>${esc(t.name)}</span>`}</span>`;
     const scorersLine = e => (e.scorers && e.scorers.length ? `<div class="line">${esc(e.scorers.map(s => `${s.name} ${s.min}`).join(', '))}</div>` : '');
     const card = (e, kind) => {
@@ -186,16 +194,40 @@
       if (kind === 'up') return `<a class="tile mc" href="${matchLink(e)}" target="_blank" rel="noopener"><div class="head"><span class="muted">${esc(lgName(e.league))} · ${esc(fDay(e.date))}</span><span class="muted">${esc(countdown(e.date))}</span></div><div class="mrow">${side(e.home)}<span class="tv">${fTime(e.date)}</span>${side(e.away, 1)}</div></a>`;
       return `<a class="tile mc" href="${matchLink(e)}" target="_blank" rel="noopener"><div class="head"><span class="muted">FT · ${esc(lgName(e.league))} · ${esc(fDay(e.date))}</span>${e.res ? `<span class="badge ${e.res}">${e.res}</span>` : ''}</div><div class="mrow">${side(e.home)}<span class="sv">${e.hs ?? '-'} - ${e.as ?? '-'}</span>${side(e.away, 1)}</div>${scorersLine(e)}</a>`;
     };
-    let html = topBar('Matches', 'All your clubs') + chips;
-    if (live.length) html += `<div class="day">LIVE NOW</div>` + live.map(e => card(e, 'live')).join('');
-    if (up.length) html += `<div class="day">COMING UP</div>` + up.map(e => card(e, 'up')).join('');
-    if (res.length) html += `<div class="day">RESULTS</div>` + res.map(e => card(e, 'res')).join('');
-    view.innerHTML = html;
-    schedule(live.length ? 60 : 300);
+    const build = ds => {
+      const seen = new Set();
+      const uniq = arr => arr.filter(e => { if (!e) return false; const k2 = e.home.id + '-' + e.away.id + '-' + e.date.toISOString().slice(0, 10); if (seen.has(e.id) || seen.has(k2)) return false; seen.add(e.id); seen.add(k2); return true; });
+      return {
+        live: uniq(ds.map(d => d.live)),
+        up: uniq(ds.flatMap(d => d.upcoming.slice(0, 2))).sort((a, b) => a.date - b.date),
+        res: uniq(ds.flatMap(d => d.results.slice(0, 3))).sort((a, b) => b.date - a.date),
+      };
+    };
+    const draw = m => {
+      let html = topBar('Matches', 'All your clubs') + chips;
+      if (m.live.length) html += `<div class="day">LIVE NOW</div>` + m.live.map(e => card(e, 'live')).join('');
+      if (m.up.length) html += `<div class="day">COMING UP</div>` + m.up.map(e => card(e, 'up')).join('');
+      if (m.res.length) html += `<div class="day">RESULTS</div>` + m.res.map(e => card(e, 'res')).join('');
+      view.innerHTML = html;
+    };
+    // Saved data first, then fresh data, then the goal scorers as they arrive.
+    const saved = ids.map(id => state.clubs[id] && state.clubs[id].d).filter(Boolean);
+    if (saved.length === ids.length) draw(build(saved));
+    else view.innerHTML = topBar('Matches', 'All your clubs') + chips + `<div class="skel" style="height:120px"></div><div class="skel" style="height:90px"></div>`;
+    const ds = (await Promise.all(ids.map(id => getClub(id, force).catch(() => (state.clubs[id] || {}).d || null)))).filter(Boolean);
+    if (!still()) return;
+    if (!ds.length) { view.innerHTML = topBar('Matches', 'All your clubs') + chips + errorBox('Check your internet connection.'); return; }
+    const m = build(ds);
+    draw(m);
+    schedule(m.live.length ? 60 : 300);
+    const missing = m.res.filter(e => !e.scorers);
+    if (!missing.length) return;
+    await Promise.all(missing.map(async e => { try { await FD.matchDetails(e, await FD.lookupFor(e.league), 720); } catch (x) { /* skip */ } }));
+    if (still()) draw(m);
   }
 
   async function table(force) {
-    const lgs = [...new Set(S.teams.map(t => t.league))];
+    const lgs = [...new Set([...S.teams.map(t => t.league), ...FD.CUPS.filter(c => S.cups.includes(c))])];
     if (!state.tableLg || !lgs.includes(state.tableLg)) state.tableLg = (teamOf(state.team) || S.teams[0] || {}).league || lgs[0];
     const chips = `<div class="chips">${lgs.map(l => `<button class="fchip${l === state.tableLg ? ' on' : ''}" data-lg="${esc(l)}">${esc(lgName(l))}</button>`).join('')}</div>`;
     view.innerHTML = topBar('Table', lgName(state.tableLg)) + chips + `<div class="skel" style="height:520px"></div>`;
@@ -215,10 +247,11 @@
     const list = S.teams.map(t => `<div class="trow">${crest({ ...t, color: (FD.CREST[t.id] || [])[1] }, 34)}<span class="nm"><b>${esc(t.name)}</b><small>${esc(lgName(t.league))}</small></span>
       <button class="sbtn${S.fav === t.id ? ' fav' : ''}" data-fav="${esc(t.id)}" aria-label="Make favourite">${I.star}</button>
       <button class="sbtn" data-del="${esc(t.id)}" aria-label="Remove" ${S.teams.length < 2 ? 'disabled' : ''}>${I.x}</button></div>`).join('');
-    const lgChips = `<div class="chips">${FD.LEAGUES.map(l => `<button class="fchip${l.id === state.addLg ? ' on' : ''}" data-addlg="${l.id}">${esc(l.name)}</button>`).join('')}</div>`;
+    const lgChips = `<div class="chips">${FD.LEAGUES.filter(l => !l.cup).map(l => `<button class="fchip${l.id === state.addLg ? ' on' : ''}" data-addlg="${l.id}">${esc(l.name)}</button>`).join('')}</div>`;
     view.innerHTML = topBar('Teams', 'Clubs you follow') +
       `<div class="tile">${list}</div>` +
       `<div class="tile">${head(I.plus.replace('<svg', '<svg class="ic"'), 'Add a club')}${lgChips}<label class="search">${I.search}<input id="q" type="search" placeholder="Search" autocomplete="off" value="${esc(state.query)}"></label><div id="results"></div></div>` +
+      `<div class="tile">${head(I.cup, 'Competitions')}${FD.LEAGUES.filter(l => l.cup).map(l => `<button class="trow toggle" data-cup="${l.id}" role="switch" aria-checked="${S.cups.includes(l.id)}"><span class="nm"><b>${esc(l.name)}</b><small>Matches, results and table</small></span><span class="sw${S.cups.includes(l.id) ? ' on' : ''}"><i></i></span></button>`).join('')}</div>` +
       `<div class="tile">${head(I.auto.replace('<svg', '<svg class="ic"'), 'Theme')}<div class="seg">${['auto', 'light', 'dark'].map(m => `<button class="${S.theme === m ? 'on' : ''}" data-setTheme="${m}" aria-label="${m}">${I[m === 'light' ? 'sun' : m === 'dark' ? 'moon' : 'auto']}</button>`).join('')}</div></div>` +
       `<div class="note">Data: ESPN public scores feed. Times in your phone's time zone.</div>`;
     const q = document.getElementById('q');
@@ -264,6 +297,11 @@
     if (d.lg) { state.tableLg = d.lg; return render(); }
     if (d.table) { state.tableLg = d.table; state.tab = 'table'; window.scrollTo(0, 0); return render(); }
     if (d.addlg) { state.addLg = d.addlg; document.querySelectorAll('[data-addlg]').forEach(x => x.classList.toggle('on', x === b)); return showResults(); }
+    if (d.cup) {
+      S.cups = FD.CUPS.filter(c => (c === d.cup ? !S.cups.includes(c) : S.cups.includes(c)));
+      save(); FD.dropSnaps(); Object.values(state.clubs).forEach(c => { c.at = 0; }); warmed = false;
+      return render();
+    }
     if (d.fav) { S.fav = d.fav; save(); return render(); }
     if (d.del) { if (S.teams.length < 2) return; S.teams = S.teams.filter(t => t.id !== d.del); if (S.fav === d.del) S.fav = S.teams[0].id; if (state.team === d.del) state.team = S.fav; save(); return render(); }
     if (d.add) { S.teams.push({ id: d.add, league: state.addLg, name: d.addname, abbr: d.addabbr }); save(); state.query = ''; return render(); }
