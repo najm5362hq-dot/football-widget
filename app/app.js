@@ -13,9 +13,13 @@
   };
   const S = load();
   const params = new URLSearchParams(location.search);
+  // A club opened from the widget that isn't in this list is shown for this visit only.
+  const extra = [];
+  { const id = params.get('team'), lg = params.get('lg');
+    if (id && lg && FD.LEAGUE_NAME[lg] && !S.teams.some(t => t.id === id)) extra.push({ id, league: lg, name: params.get('name') || '', abbr: '' }); }
   const state = {
     tab: ['home', 'matches', 'table', 'teams'].includes(params.get('tab')) ? params.get('tab') : 'home',
-    team: S.teams.some(t => t.id === params.get('team')) ? params.get('team') : (S.teams.some(t => t.id === S.fav) ? S.fav : (S.teams[0] || {}).id),
+    team: [...S.teams, ...extra].some(t => t.id === params.get('team')) ? params.get('team') : (S.teams.some(t => t.id === S.fav) ? S.fav : (S.teams[0] || {}).id),
     filter: 'all', tableLg: null, addLg: 'esp.1', query: '', clubs: {}, busy: false,
   };
   const view = document.getElementById('view');
@@ -80,7 +84,7 @@
     const days = Math.round(h / 24);
     return days === 1 ? 'In 1 day' : `In ${days} days`;
   }
-  const teamOf = id => S.teams.find(t => t.id === id);
+  const teamOf = id => S.teams.find(t => t.id === id) || extra.find(t => t.id === id);
   const lgShort = lg => FD.LEAGUE_SHORT[lg] || lg;
   const lgName = lg => FD.LEAGUE_NAME[lg] || lg;
 
@@ -98,7 +102,7 @@
   const topBar = (title, sub) => `<header class="top"><div style="min-width:0"><h1>${esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     <div class="icons"><button class="ibtn${state.busy ? ' spin' : ''}" data-act="refresh" aria-label="Refresh">${I.refresh}</button>
     <button class="ibtn" data-act="theme" aria-label="Theme">${S.theme === 'dark' ? I.moon : S.theme === 'light' ? I.sun : I.auto}</button></div></header>`;
-  const rail = () => `<div class="rail">${S.teams.map(t => `<button class="club${t.id === state.team ? ' on' : ''}" data-club="${esc(t.id)}"><span class="ring"><span>${crest({ ...t, color: (FD.CREST[t.id] || [])[1] }, 46)}</span></span><span class="nm">${esc(t.name)}</span></button>`).join('')}
+  const rail = () => `<div class="rail">${[...S.teams, ...extra].map(t => `<button class="club${t.id === state.team ? ' on' : ''}" data-club="${esc(t.id)}"><span class="ring"><span>${crest({ ...t, color: (FD.CREST[t.id] || [])[1] }, 46)}</span></span><span class="nm">${esc(t.name)}</span></button>`).join('')}
     <button class="club add" data-tab="teams"><span class="ring">${I.plus}</span><span class="nm">Add</span></button></div>`;
   const head = (ic, label, right = '') => `<div class="head"><span class="l"><span class="chip">${ic}</span>${esc(label)}</span>${right}</div>`;
 

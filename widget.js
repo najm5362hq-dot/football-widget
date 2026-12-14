@@ -13,7 +13,7 @@
 */
 
 const APP = 'TilesFootball';
-const VERSION = '1.2'; // TILES_FOOTBALL_SCRIPT
+const VERSION = '1.3'; // TILES_FOOTBALL_SCRIPT
 const LEAGUES = [
   { id: 'esp.1', name: 'La Liga', short: 'La Liga' },
   { id: 'eng.1', name: 'Premier League', short: 'EPL' },
@@ -476,11 +476,13 @@ function ordinal(n) {
 const score = e => (e.hs == null || e.as == null ? 'vs' : `${e.hs} - ${e.as}`);
 const status = e => (e.state === 'in' ? e.detail || 'Live' : `FT · ${fDay(e.date)}`);
 const resultOf = D => D.live || D.last;
-// Taps open a Google search, which shows Google's own live match card.
-const google = q => 'https://www.google.com/search?q=' + encodeURIComponent(q);
-const matchURL = e => (e ? google(`${e.home.name} vs ${e.away.name}`) : null);
-const teamURL = D => google(D.team.name);
-const tableURL = D => google(`${LEAGUE_NAME[D.league] || 'league'} table`);
+// Taps open the My Clubs app on this club. Match cards inside the app open a Google search.
+const APP_URL = 'https://najm5362hq-dot.github.io/football-widget/app/';
+let TAP = null; // club shown in this widget
+const appURL = (D, tab) => (D ? `${APP_URL}?team=${encodeURIComponent(D.team.id)}&lg=${encodeURIComponent(D.league)}&name=${encodeURIComponent(D.team.name)}&tab=${tab}` : null);
+const matchURL = e => (e ? appURL(TAP, 'home') : null);
+const teamURL = D => appURL(D, 'home');
+const tableURL = D => appURL(D, 'table');
 
 // ---------- tiles ----------
 
@@ -765,6 +767,7 @@ async function buildWidget(size, param) {
     w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
     return w;
   }
+  TAP = D;
   try { await Promise.all(logoIds(D).map(loadLogo)); } catch (e) { console.warn('logos: ' + e); }
   w.url = teamURL(D);
   if (size === 'small') {
