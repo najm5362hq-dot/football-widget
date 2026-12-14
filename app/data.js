@@ -84,7 +84,11 @@
     if (!hit) { try { hit = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { hit = null; } }
     if (hit && !force && (Date.now() - hit.t) / 60000 < maxMinutes) return hit.j;
     try {
-      const r = await fetch(url, { cache: 'no-store' });
+      let r;
+      try { r = await fetch(url, { cache: 'no-store' }); } catch (e) {
+        // ESPN's servers sometimes hand back a stored copy that a web page isn't allowed to read; ask for a fresh one.
+        r = await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' });
+      }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       const rec = { t: Date.now(), j };

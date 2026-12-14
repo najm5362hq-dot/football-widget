@@ -1,7 +1,0 @@
-<!doctype html><meta name="viewport" content="width=device-width"><pre id="o" style="white-space:pre-wrap">running</pre>
-<script src="../app/data.js?v=diag2"></script><script>
-const o=document.getElementById('o');let s='';const log=x=>{s+=x+'\n';o.textContent=s};
-log('FD keys: '+Object.keys(window.FD||{}).join(','));
-log('teams keys in storage: '+Object.keys(localStorage).filter(k=>k.startsWith('mc:teams')).join(','));
-(async()=>{for(const lg of ['aff.championship','esp.1']){try{const l=await FD.leagueTeams(lg);log(lg+' -> '+(l?l.length:l)+' '+(l&&l[0]?JSON.stringify(l[0]):''))}catch(e){log(lg+' ERR '+e+' '+(e&&e.stack))}}})();
-</script>
