@@ -3,7 +3,7 @@
 // icon-color: deep-purple; icon-glyph: futbol;
 
 /*
-  Tiles Football widget  v1.1
+  Tiles Football widget  v1.2
   Next match, last result with goal scorers, league table, form and stats
   for your teams. Data: ESPN public scores feed (free, no key).
 
@@ -13,7 +13,7 @@
 */
 
 const APP = 'TilesFootball';
-const VERSION = '1.1'; // TILES_FOOTBALL_SCRIPT
+const VERSION = '1.2'; // TILES_FOOTBALL_SCRIPT
 const LEAGUES = [
   { id: 'esp.1', name: 'La Liga', short: 'La Liga' },
   { id: 'eng.1', name: 'Premier League', short: 'EPL' },
@@ -476,10 +476,11 @@ function ordinal(n) {
 const score = e => (e.hs == null || e.as == null ? 'vs' : `${e.hs} - ${e.as}`);
 const status = e => (e.state === 'in' ? e.detail || 'Live' : `FT · ${fDay(e.date)}`);
 const resultOf = D => D.live || D.last;
-const WEB = 'https://www.espn.com/soccer/';
-const matchURL = e => (e ? `${WEB}match/_/gameId/${e.id}` : null);
-const teamURL = D => `${WEB}team/_/id/${D.team.id}`;
-const tableURL = D => `${WEB}standings/_/league/${D.league}`;
+// Taps open a Google search, which shows Google's own live match card.
+const google = q => 'https://www.google.com/search?q=' + encodeURIComponent(q);
+const matchURL = e => (e ? google(`${e.home.name} vs ${e.away.name}`) : null);
+const teamURL = D => google(D.team.name);
+const tableURL = D => google(`${LEAGUE_NAME[D.league] || 'league'} table`);
 
 // ---------- tiles ----------
 
