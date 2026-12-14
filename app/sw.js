@@ -1,11 +1,11 @@
 /* My Clubs service worker: app shell offline, live data from the network first. */
-const SHELL = 'mc-shell-v5';
+const SHELL = 'mc-shell-v6';
 const DATA = 'mc-data-v2';
 const LOGOS = 'mc-logos-v1';
 const FILES = ['./', 'index.html', 'app.css', 'data.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => ![SHELL, DATA, LOGOS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin === location.origin) {
     // Shell: saved copy at once (fast open), fresh copy fetched in the background for next time.
-    const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(req, c)); } return r; });
+    const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(req, c)); } return r; });
     e.waitUntil(net.catch(() => null));
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || net).catch(() => caches.match('index.html')));
   }
