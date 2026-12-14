@@ -345,5 +345,5 @@
     keys.forEach(k => localStorage.removeItem(k));
   }
 
-  window.FD = { LEAGUES, COMPS, KIND, NO_TABLE, OLD_CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
+  window.FD = { NATION_POOL: ['fifa.world', 'fifa.worldq.uefa', 'fifa.worldq.afc', 'fifa.worldq.caf', 'fifa.worldq.conmebol', 'fifa.worldq.concacaf'], LEAGUES, COMPS, KIND, NO_TABLE, OLD_CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
 })();

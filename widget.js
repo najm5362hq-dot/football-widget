@@ -868,11 +868,14 @@ async function teamsFor(ids) {
   return lists.flat().map(compact);
 }
 
+// Countries can always be found: these lists hold almost every national team.
+const NATION_POOL = ['fifa.world', 'fifa.worldq.uefa', 'fifa.worldq.afc', 'fifa.worldq.caf', 'fifa.worldq.conmebol', 'fifa.worldq.concacaf'];
+
 async function setupScreen() {
   const s = loadSettings();
-  const teams = await teamsFor(s.leagues);
+  const teams = await teamsFor([...new Set([...s.leagues, ...NATION_POOL])]);
   for (const t of s.teams) t.color = t.color || crestColor(t.id, t.abbr);
-  const data = { settings: s, comps: COMPS, teams, site: SITE };
+  const data = { settings: s, comps: COMPS, teams, site: SITE, pool: NATION_POOL };
   const wv = new WebView();
   let saved = null;
   wv.shouldAllowRequest = req => {
@@ -1085,9 +1088,10 @@ function matches(){
   const q=norm($('q').value.trim());
   if(!q)return[];
   const have=new Set(S.teams.map(t=>t.id)),best={};
-  S.leagues.forEach((lg,i)=>{for(const t of TEAMS[lg]||[]){
+  const pool=(DATA.pool||[]).filter(l=>!S.leagues.includes(l));
+  [...S.leagues,...pool].forEach((lg,i)=>{for(const t of TEAMS[lg]||[]){
     if(have.has(t.id)||!norm(t.name+' '+t.full+' '+t.abbr).includes(q))continue;
-    const k=(CBY[lg]||{}).k,rank=(KRANK[k]??3)*100+COMPS.findIndex(c=>c.id===lg);
+    const k=(CBY[lg]||{}).k,rank=(S.leagues.includes(lg)?0:10000)+(KRANK[k]??3)*100+COMPS.findIndex(c=>c.id===lg);
     if(!best[t.id]||rank<best[t.id].rank)best[t.id]={t,rank};
   }});
   return Object.values(best).sort((a,b)=>(norm(b.t.name).startsWith(q)?1:0)-(norm(a.t.name).startsWith(q)?1:0)||a.rank-b.rank).map(x=>x.t).slice(0,6);
@@ -1098,7 +1102,7 @@ function search(){
   r.classList.remove('hide');
   const waiting=S.leagues.filter(l=>!TEAMS[l]&&!FAILED[l]),failed=S.leagues.filter(l=>FAILED[l]);
   let html=m.map(t=>'<div class="opt" data-id="'+t.id+'" data-lg="'+t.league+'">'+crest(t,26)+'<span class="n">'+esc(t.name)+'</span><span class="s">'+esc(LN(t.league))+'</span></div>').join('');
-  if(!m.length)html=S.leagues.length?'<div class="opt"><span class="n s">No team found in your competitions</span></div>':'<div class="opt"><span class="n s">Add a competition first</span></div>';
+  if(!m.length)html='<div class="opt"><span class="n s">No team or country found</span></div>';
   if(waiting.length)html+='<div class="opt"><span class="n s">Loading teams of '+esc(waiting.map(LN).join(', '))+'</span></div>';
   if(failed.length)html+='<div class="opt"><span class="n s">Couldn\\'t load '+esc(failed.map(LN).join(', '))+'. Check your internet.</span></div>';
   r.innerHTML=html;

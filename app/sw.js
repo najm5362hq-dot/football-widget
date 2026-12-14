@@ -1,5 +1,5 @@
 /* My Clubs service worker: app shell offline, live data from the network first. */
-const SHELL = 'mc-shell-v10';
+const SHELL = 'mc-shell-v11';
 const DATA = 'mc-data-v2';
 const LOGOS = 'mc-logos-v1';
 const FILES = ['./', 'index.html', 'app.css', 'data.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];

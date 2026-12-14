@@ -276,7 +276,7 @@
     q.addEventListener('focus', () => { if (state.copen) { state.copen = false; state.cquery = ''; cq.value = ''; showComps(); } });
     showResults();
     showComps();
-    S.comps.forEach(lg => FD.leagueTeams(lg).catch(() => null)); // ready before you type
+    [...S.comps, ...FD.NATION_POOL].forEach(lg => FD.leagueTeams(lg).catch(() => null)); // ready before you type
   }
   function compHits() {
     const q = norm(state.cquery.trim());
@@ -310,18 +310,20 @@
     if (!box) return;
     const q = norm(state.query.trim());
     if (!q) { box.innerHTML = ''; return; }
-    const lists = await Promise.all(S.comps.map(lg => FD.leagueTeams(lg).then(l => [lg, l]).catch(() => [lg, null])));
+    // Your competitions first, then lists that hold almost every national team, so countries can always be found.
+    const pool = FD.NATION_POOL.filter(lg => !S.comps.includes(lg));
+    const lists = await Promise.all([...S.comps, ...pool].map(lg => FD.leagueTeams(lg).then(l => [lg, l]).catch(() => [lg, pool.includes(lg) ? [] : null])));
     if (norm(state.query.trim()) !== q || !document.getElementById('results')) return;
     const have = new Set(S.teams.map(t => t.id)), best = {}, rank = { league: 0, nation: 1, cup: 2 };
     for (const [lg, l] of lists) for (const t of l || []) {
       if (have.has(t.id) || !norm(`${t.full} ${t.name} ${t.abbr}`).includes(q)) continue;
-      const r = (rank[FD.KIND[lg]] ?? 3) * 100 + FD.COMPS.findIndex(c => c.id === lg);
+      const r = (pool.includes(lg) ? 10000 : 0) + (rank[FD.KIND[lg]] ?? 3) * 100 + FD.COMPS.findIndex(c => c.id === lg);
       if (!best[t.id] || r < best[t.id].r) best[t.id] = { t, r };
     }
     const hits = Object.values(best).sort((a, b) => (norm(b.t.name).startsWith(q) ? 1 : 0) - (norm(a.t.name).startsWith(q) ? 1 : 0) || a.r - b.r).map(x => x.t).slice(0, 12);
     const failed = lists.filter(([, l]) => !l).map(([lg]) => lgName(lg));
     box.innerHTML = (hits.map(t => `<div class="trow">${crest(FD.mkTeam({ id: t.id, shortDisplayName: t.name, abbreviation: t.abbr, color: t.color, alternateColor: t.alt }), 30)}<span class="nm"><b>${esc(t.name)}</b><small>${esc(lgName(t.league))}</small></span><button class="sbtn add" data-add="${esc(t.id)}" data-addlg="${esc(t.league)}" data-addname="${esc(t.name)}" data-addabbr="${esc(t.abbr)}" aria-label="Add">${I.plus}</button></div>`).join('')
-      || `<div class="note">${S.comps.length ? 'No team found in your competitions.' : 'Add a competition first.'}</div>`)
+      || `<div class="note">No team or country found.</div>`)
       + (failed.length ? `<div class="note">Couldn't load ${esc(failed.join(', '))}. Check your internet connection.</div>` : '');
   }
 
