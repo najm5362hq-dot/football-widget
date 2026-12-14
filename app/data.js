@@ -150,9 +150,20 @@
     try { hit = JSON.parse(localStorage.getItem(TEAMS_KEY + lg) || 'null'); } catch (e) { hit = null; }
     if (hit && Date.now() - hit.t < 7 * 24 * 3600000) return (TEAMS_MEM[lg] = hit.l);
     try {
-      const j = await getJSON(SITE + lg + '/teams', 60, false, true);
-      const arr = (((j.sports || [])[0] || {}).leagues || [])[0];
-      const l = ((arr && arr.teams) || []).map(x => x.team).filter(Boolean).map(t => ({
+      let raw;
+      try {
+        const j = await getJSON(SITE + lg + '/teams', 60, false, true);
+        const arr = (((j.sports || [])[0] || {}).leagues || [])[0];
+        raw = ((arr && arr.teams) || []).map(x => x.team).filter(Boolean);
+      } catch (e) { raw = []; }
+      if (!raw.length) {
+        // ESPN's team list sometimes can't be read from a web page; the table lists the same teams.
+        const j = await getJSON(CORE + lg + '/standings', 60);
+        const seen = new Set();
+        raw = [j, ...(j.children || [])].flatMap(g => ((g.standings || {}).entries || []).map(x => x.team))
+          .filter(t => t && t.id && !seen.has(t.id) && seen.add(t.id));
+      }
+      const l = raw.map(t => ({
         id: String(t.id), league: lg, name: t.shortDisplayName || t.displayName, full: t.displayName,
         abbr: (CREST[t.id] && CREST[t.id][0]) || t.abbreviation, color: t.color, alt: t.alternateColor,
       }));
