@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin === location.origin) {
     // Shell: saved copy at once (fast open), fresh copy fetched in the background for next time.
-    const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(req, c)); } return r; });
+    const net = fetch(req.url, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(req, c)); } return r; });
     e.waitUntil(net.catch(() => null));
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || net).catch(() => caches.match('index.html')));
   }
