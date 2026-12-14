@@ -601,7 +601,7 @@ function nextTile(p, D, big) {
 function scorerRows(p, e, max, size, rowH) {
   const list = e.scorers || [];
   if (!list.length) {
-    if (e.hs === 0 && e.as === 0) txt(p, 'No goals', size, 'medium', C('sub'));
+    txt(p, e.hs === 0 && e.as === 0 ? 'No goals' : 'Scorers not listed', size, 'medium', C('sub'));
     return;
   }
   const shown = list.length > max ? list.slice(0, max - 1) : list;

@@ -147,7 +147,7 @@
   }
   const scorerList = (e, mine) => (e.scorers && e.scorers.length
     ? e.scorers.map(s => `<div class="sc${s.teamId === mine ? ' me' : ''}">${crest(s.team, 16)}<span class="p">${esc(s.name)}</span><span class="m">${esc(s.min)}</span></div>`).join('')
-    : `<div class="none">${e.scorers ? 'No goals' : 'Scorers not available'}</div>`);
+    : `<div class="none">${e.scorers && !(+e.hs || +e.as) ? 'No goals' : 'Scorers not listed'}</div>`);
   function lastTile(D) {
     const e = D.last;
     if (!e) return '';
