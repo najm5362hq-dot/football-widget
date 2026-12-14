@@ -1,9 +1,0 @@
-<!doctype html><meta name="viewport" content="width=device-width"><pre id="o">running</pre>
-<script src="data.js?d=1"></script>
-<script>
-(async()=>{const o=document.getElementById('o');o.textContent='';
-for(const lg of FD.NATION_POOL){const t=Date.now();
- try{const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/'+lg+'/teams',{cache:'no-store'});o.textContent+=lg+' plain '+r.status+'\n';}catch(e){o.textContent+=lg+' plain ERR '+e.message+'\n';}
- try{const l=await FD.leagueTeams(lg);o.textContent+=lg+' list '+l.length+' mal='+l.some(x=>/malaysia/i.test(x.full))+' '+(Date.now()-t)+'ms\n';}catch(e){o.textContent+=lg+' list ERR '+e.message+'\n';}}
-o.textContent+='done';})();
-</script>

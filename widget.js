@@ -13,7 +13,7 @@
 */
 
 const APP = 'TilesFootball';
-const VERSION = '1.5'; // TILES_FOOTBALL_SCRIPT
+const VERSION = '1.6'; // TILES_FOOTBALL_SCRIPT
 // Every competition you can pick. k: league, cup (club cup) or nation (national teams).
 // nt: no table for it. kw: extra words the search matches.
 const COMPS = [
@@ -97,6 +97,7 @@ const DEFAULTS = {
     { id: '382', league: 'eng.1', name: 'Man City', full: 'Manchester City', abbr: 'MCI' },
   ],
   fav: '83',
+  pick: 'auto', // club on a widget with no Parameter: 'auto' or a team id
   show: { next: true, last: true, standings: true, scorers: true, form: true, goals: false, topScorer: false },
   size: 'large',
   theme: 'auto',
@@ -826,8 +827,30 @@ function pickTeam(s, param) {
     const vals = t => [t.id, t.abbr, t.name, t.full].filter(Boolean).map(v => String(v).toLowerCase());
     out.team = s.teams.find(t => vals(t).includes(tok)) || s.teams.find(t => vals(t).some(v => v.includes(tok))) || out.team;
   }
-  if (!out.team) out.team = s.teams.find(t => t.id === s.fav) || s.teams[0] || null;
   return out;
+}
+
+// Auto: the club that is live, then one that just played, then the one that plays next.
+async function autoTeam(s) {
+  const now = Date.now(), best = [];
+  await Promise.all(s.teams.map(async (t, i) => {
+    const sched = (q, ttl) => getJSON(`${SITE}all/teams/${t.id}/schedule${q}`, ttl)
+      .catch(() => getJSON(`${SITE}${t.league}/teams/${t.id}/schedule${q}`, ttl)).catch(() => null);
+    const [past, fut] = await Promise.all([sched('', 30), sched('?fixture=true', 180)]);
+    const nation = KIND[t.league] === 'nation', show = new Set([t.league, ...(s.leagues || [])]);
+    let score = Infinity;
+    for (const ev of [...((past && past.events) || []), ...((fut && fut.events) || [])]) {
+      const e = parseEvent(ev, t.id, {}, t.league);
+      if (!e || !(nation || show.has(e.league))) continue;
+      const at = e.date.getTime();
+      if (e.state === 'in' || (!e.completed && at <= now + 5 * 60000 && at >= now - 3 * 3600000)) score = Math.min(score, 0);
+      else if (e.completed && now - at < RECENT_HOURS * 3600000) score = Math.min(score, 1 + (now - at) / 864e5);
+      else if (e.state === 'pre' && at > now) score = Math.min(score, 10 + (at - now) / 864e5);
+    }
+    best.push({ t, score, i });
+  }));
+  best.sort((a, b) => a.score - b.score || a.i - b.i);
+  return best.length && best[0].score < Infinity ? best[0].t : null;
 }
 
 async function buildWidget(size, param) {
@@ -835,6 +858,9 @@ async function buildWidget(size, param) {
   THEME = s.theme || 'auto';
   const w = new ListWidget();
   const pick = pickTeam(s, param);
+  if (!pick.team && s.pick && s.pick !== 'auto') pick.team = s.teams.find(t => t.id === s.pick) || null;
+  if (!pick.team && (s.pick || 'auto') === 'auto') { try { pick.team = await autoTeam(s); } catch (e) { console.warn('auto: ' + e); } }
+  if (!pick.team) pick.team = s.teams.find(t => t.id === s.fav) || s.teams[0] || null;
   if (!pick.team) { message(w, 'Pick your teams', 'Open Scriptable and run this script to set it up.'); return w; }
   let D;
   try { D = await loadData(pick.team, s); } catch (e) {
@@ -869,7 +895,7 @@ async function teamsFor(ids) {
 }
 
 // Countries can always be found: these lists hold almost every national team.
-const NATION_POOL = ['fifa.world', 'fifa.worldq.uefa', 'fifa.worldq.afc', 'fifa.worldq.caf', 'fifa.worldq.conmebol', 'fifa.worldq.concacaf'];
+const NATION_POOL = ['fifa.world', 'fifa.worldq.uefa', 'fifa.worldq.afc', 'fifa.worldq.caf', 'fifa.worldq.conmebol', 'fifa.worldq.concacaf', 'afc.cupq', 'aff.championship'];
 
 async function setupScreen() {
   const s = loadSettings();
@@ -972,6 +998,10 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .row .i{width:30px;height:30px;border-radius:9px;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center}
 .row .i svg{width:16px;height:16px}
 .row .t{flex:1;font-weight:500}
+.row .t small{display:block;font-size:12px;font-weight:400;color:var(--sub)}
+#pick .row{height:auto;min-height:48px;padding:6px 14px}
+.row .ck{width:22px;height:22px;color:var(--accent);flex:none}
+.row .ck svg{width:22px;height:22px;stroke-width:2.6}
 .tg{width:46px;height:28px;border-radius:28px;background:var(--off);padding:3px;display:flex;transition:background .15s}
 .tg i{width:22px;height:22px;border-radius:22px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
 .tg.on{background:var(--accent)}.tg.on i{transform:translateX(18px)}
@@ -997,7 +1027,9 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 <div class="field" id="qField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="q" aria-label="Search team or country" placeholder="Search team or country" autocomplete="off" autocorrect="off"><button class="plus" id="add" aria-label="Add team"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div class="list hide" id="results"></div>
 <div class="chips" id="chips"></div>
-<div class="hint">Tap a team to make it the default. Each widget can show another team: long press it, Edit Widget, Parameter.</div>
+<div class="lbl">Club on widget</div>
+<div class="list" id="pick"></div>
+<div class="hint">To show another club on one widget only: long press it, Edit Widget, Parameter.</div>
 <div class="lbl">Show on widget</div>
 <div class="list" id="items"></div>
 <div class="lbl">Look</div>
@@ -1120,13 +1152,19 @@ $('q').onkeydown=e=>{if(e.key==='Enter'){addTeam(matches()[0]);$('q').blur()}};
 $('add').onclick=e=>{e.preventDefault();addTeam(matches()[0])};
 $('results').onclick=e=>{const o=e.target.closest('.opt');if(!o||!o.dataset.id)return;addTeam((TEAMS[o.dataset.lg]||[]).find(t=>t.id===o.dataset.id))};
 function renderChips(){
-  $('chips').innerHTML=S.teams.map(t=>'<div class="chip" data-id="'+t.id+'">'+crest(t,24)+'<span>'+esc(t.name)+'</span>'+(S.fav===t.id?svg('star','star'):'')+'<button class="x" data-rm="'+t.id+'" aria-label="Remove">'+svg('x')+'</button></div>').join('');
+  if($('pick'))renderPick();
+  $('chips').innerHTML=S.teams.map(t=>'<div class="chip" data-id="'+t.id+'">'+crest(t,24)+'<span>'+esc(t.name)+'</span>'+'<button class="x" data-rm="'+t.id+'" aria-label="Remove">'+svg('x')+'</button></div>').join('');
 }
 $('chips').onclick=e=>{
   const rm=e.target.closest('[data-rm]');
-  if(rm){S.teams=S.teams.filter(t=>t.id!==rm.dataset.rm);if(S.fav===rm.dataset.rm)S.fav=(S.teams[0]||{}).id||null;renderChips();search();return}
-  const c=e.target.closest('.chip');if(c){S.fav=c.dataset.id;renderChips()}
+  if(rm){S.teams=S.teams.filter(t=>t.id!==rm.dataset.rm);if(S.fav===rm.dataset.rm)S.fav=(S.teams[0]||{}).id||null;if(S.pick===rm.dataset.rm)S.pick='auto';renderChips();search();return}
 };
+function renderPick(){
+  const cur=S.pick||'auto', ck=v=>'<span class="ck">'+(cur===v?svg('check'):'')+'</span>';
+  $('pick').innerHTML='<div class="row'+(cur==='auto'?' sel':'')+'" data-p="auto"><span class="i">'+svg('auto')+'</span><span class="t">Auto<small>Live match first, then the next one</small></span>'+ck('auto')+'</div>'+
+    S.teams.map(t=>'<div class="row'+(cur===t.id?' sel':'')+'" data-p="'+t.id+'">'+crest(t,30)+'<span class="t">'+esc(t.name)+'</span>'+ck(t.id)+'</div>').join('');
+}
+$('pick').onclick=e=>{const r=e.target.closest('.row');if(!r)return;S.pick=r.dataset.p;if(S.pick!=='auto')S.fav=S.pick;renderPick()};
 const ITEMS=[['next','calendar','Next match'],['last','history','Last result'],['standings','list','Standings'],['scorers','ball','Goal scorers'],['form','activity','Form'],['goals','target','Goal stats'],['topScorer','user','Top scorer']];
 function renderItems(){
   $('items').innerHTML=ITEMS.map(([k,i,n])=>'<div class="row" data-k="'+k+'"><span class="i">'+svg(i)+'</span><span class="t">'+n+'</span><span class="tg'+(S.show[k]?' on':'')+'"><i></i></span></div>').join('');

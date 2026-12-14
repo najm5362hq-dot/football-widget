@@ -136,7 +136,7 @@
   }
 
   // Team list of a competition. Only the short list is saved, not the whole feed.
-  const TEAMS_KEY = 'mc:teams:';
+  const TEAMS_KEY = 'mc:teams2:';
   const TEAMS_MEM = {};
   const TEAMS_PENDING = {};
   // One request per competition at a time, however often it is asked for.
@@ -148,9 +148,10 @@
   async function loadTeams(lg) {
     let hit = null;
     try { hit = JSON.parse(localStorage.getItem(TEAMS_KEY + lg) || 'null'); } catch (e) { hit = null; }
-    if (hit && Date.now() - hit.t < 7 * 24 * 3600000) return (TEAMS_MEM[lg] = hit.l);
+    // A list taken from the table can miss teams, so it is kept for an hour only.
+    if (hit && Date.now() - hit.t < (hit.fb ? 3600000 : 7 * 24 * 3600000)) return (TEAMS_MEM[lg] = hit.l);
     try {
-      let raw;
+      let raw, fb = false;
       try {
         const j = await getJSON(SITE + lg + '/teams', 60, false, true);
         const arr = (((j.sports || [])[0] || {}).leagues || [])[0];
@@ -158,6 +159,7 @@
       } catch (e) { raw = []; }
       if (!raw.length) {
         // ESPN's team list sometimes can't be read from a web page; the table lists the same teams.
+        fb = true;
         const j = await getJSON(CORE + lg + '/standings', 60);
         const seen = new Set();
         raw = [j, ...(j.children || [])].flatMap(g => ((g.standings || {}).entries || []).map(x => x.team))
@@ -168,7 +170,7 @@
         abbr: (CREST[t.id] && CREST[t.id][0]) || t.abbreviation, color: t.color, alt: t.alternateColor,
       }));
       if (!l.length && hit) return (TEAMS_MEM[lg] = hit.l);
-      if (l.length) { try { localStorage.setItem(TEAMS_KEY + lg, JSON.stringify({ t: Date.now(), l })); } catch (e) { prune(); } }
+      if (l.length) { try { localStorage.setItem(TEAMS_KEY + lg, JSON.stringify({ t: Date.now(), l, fb })); } catch (e) { prune(); } }
       return (TEAMS_MEM[lg] = l);
     } catch (e) {
       if (hit) return (TEAMS_MEM[lg] = hit.l);
@@ -345,5 +347,5 @@
     keys.forEach(k => localStorage.removeItem(k));
   }
 
-  window.FD = { NATION_POOL: ['fifa.world', 'fifa.worldq.uefa', 'fifa.worldq.afc', 'fifa.worldq.caf', 'fifa.worldq.conmebol', 'fifa.worldq.concacaf'], LEAGUES, COMPS, KIND, NO_TABLE, OLD_CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
+  window.FD = { NATION_POOL: ['fifa.world', 'fifa.worldq.uefa', 'fifa.worldq.afc', 'fifa.worldq.caf', 'fifa.worldq.conmebol', 'fifa.worldq.concacaf', 'afc.cupq', 'aff.championship'], LEAGUES, COMPS, KIND, NO_TABLE, OLD_CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
 })();
