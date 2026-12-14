@@ -2,19 +2,70 @@
 (function () {
   const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
   const CORE = 'https://site.api.espn.com/apis/v2/sports/soccer/';
-  const LEAGUES = [
-    { id: 'esp.1', name: 'La Liga', short: 'La Liga' },
-    { id: 'eng.1', name: 'Premier League', short: 'EPL' },
-    { id: 'ita.1', name: 'Serie A', short: 'Serie A' },
-    { id: 'ger.1', name: 'Bundesliga', short: 'Bundesliga' },
-    { id: 'fra.1', name: 'Ligue 1', short: 'Ligue 1' },
-    { id: 'uefa.champions', name: 'Champions League', short: 'UCL', cup: true },
-    { id: 'uefa.europa', name: 'Europa League', short: 'UEL', cup: true },
-    { id: 'uefa.europa.conf', name: 'Conference League', short: 'UECL', cup: true },
+  // Every competition you can pick. k: league, cup (club cup) or nation (national teams).
+  // nt: no table for it. kw: extra words the search matches.
+  const COMPS = [
+    { id: 'esp.1', name: 'La Liga', short: 'La Liga', k: 'league', kw: 'spain laliga' },
+    { id: 'eng.1', name: 'Premier League', short: 'EPL', k: 'league', kw: 'england epl' },
+    { id: 'ita.1', name: 'Serie A', short: 'Serie A', k: 'league', kw: 'italy' },
+    { id: 'ger.1', name: 'Bundesliga', short: 'Bundesliga', k: 'league', kw: 'germany' },
+    { id: 'fra.1', name: 'Ligue 1', short: 'Ligue 1', k: 'league', kw: 'france' },
+    { id: 'ned.1', name: 'Eredivisie', short: 'Eredivisie', k: 'league', kw: 'netherlands holland dutch' },
+    { id: 'por.1', name: 'Primeira Liga', short: 'Liga Portugal', k: 'league', kw: 'portugal' },
+    { id: 'eng.2', name: 'Championship', short: 'Championship', k: 'league', kw: 'england efl' },
+    { id: 'sco.1', name: 'Scottish Premiership', short: 'SPFL', k: 'league', kw: 'scotland' },
+    { id: 'bel.1', name: 'Belgian Pro League', short: 'Pro League', k: 'league', kw: 'belgium' },
+    { id: 'tur.1', name: 'Super Lig', short: 'Super Lig', k: 'league', kw: 'turkey turkiye' },
+    { id: 'ksa.1', name: 'Saudi Pro League', short: 'SPL', k: 'league', kw: 'saudi arabia roshn' },
+    { id: 'mys.1', name: 'Malaysia Super League', short: 'MSL', k: 'league', kw: 'malaysia liga' },
+    { id: 'jpn.1', name: 'J1 League', short: 'J1', k: 'league', kw: 'japan j.league' },
+    { id: 'aus.1', name: 'A-League Men', short: 'A-League', k: 'league', kw: 'australia' },
+    { id: 'usa.1', name: 'MLS', short: 'MLS', k: 'league', kw: 'usa america major league soccer' },
+    { id: 'mex.1', name: 'Liga MX', short: 'Liga MX', k: 'league', kw: 'mexico' },
+    { id: 'bra.1', name: 'Brasileirao', short: 'Brasileirao', k: 'league', kw: 'brazil serie a' },
+    { id: 'arg.1', name: 'Argentine Primera', short: 'Primera', k: 'league', kw: 'argentina liga profesional' },
+    { id: 'uefa.champions', name: 'Champions League', short: 'UCL', k: 'cup', kw: 'uefa ucl europe' },
+    { id: 'uefa.europa', name: 'Europa League', short: 'UEL', k: 'cup', kw: 'uefa uel europe' },
+    { id: 'uefa.europa.conf', name: 'Conference League', short: 'UECL', k: 'cup', kw: 'uefa uecl europe' },
+    { id: 'uefa.super_cup', name: 'UEFA Super Cup', short: 'Super Cup', k: 'cup', nt: 1, kw: 'europe' },
+    { id: 'fifa.cwc', name: 'Club World Cup', short: 'CWC', k: 'cup', kw: 'fifa' },
+    { id: 'afc.champions', name: 'AFC Champions League Elite', short: 'ACL', k: 'cup', kw: 'asia acl' },
+    { id: 'conmebol.libertadores', name: 'Copa Libertadores', short: 'Libertadores', k: 'cup', kw: 'conmebol south america' },
+    { id: 'conmebol.sudamericana', name: 'Copa Sudamericana', short: 'Sudamericana', k: 'cup', kw: 'conmebol south america' },
+    { id: 'concacaf.champions', name: 'Concacaf Champions Cup', short: 'CCC', k: 'cup', kw: 'north america' },
+    { id: 'caf.champions', name: 'CAF Champions League', short: 'CAF CL', k: 'cup', kw: 'africa' },
+    { id: 'eng.fa', name: 'FA Cup', short: 'FA Cup', k: 'cup', nt: 1, kw: 'england' },
+    { id: 'eng.league_cup', name: 'Carabao Cup', short: 'Carabao', k: 'cup', nt: 1, kw: 'england league cup efl' },
+    { id: 'eng.charity', name: 'Community Shield', short: 'Shield', k: 'cup', nt: 1, kw: 'england' },
+    { id: 'esp.copa_del_rey', name: 'Copa del Rey', short: 'Copa', k: 'cup', nt: 1, kw: 'spain' },
+    { id: 'esp.super_cup', name: 'Supercopa de Espana', short: 'Supercopa', k: 'cup', nt: 1, kw: 'spain super cup' },
+    { id: 'ita.coppa_italia', name: 'Coppa Italia', short: 'Coppa', k: 'cup', nt: 1, kw: 'italy cup' },
+    { id: 'ger.dfb_pokal', name: 'DFB-Pokal', short: 'Pokal', k: 'cup', nt: 1, kw: 'germany cup' },
+    { id: 'fra.coupe_de_france', name: 'Coupe de France', short: 'Coupe', k: 'cup', nt: 1, kw: 'france cup' },
+    { id: 'fifa.world', name: 'World Cup', short: 'WC', k: 'nation', kw: 'fifa' },
+    { id: 'uefa.euro', name: 'Euro', short: 'Euro', k: 'nation', kw: 'uefa european championship' },
+    { id: 'afc.asian.cup', name: 'Asian Cup', short: 'Asian Cup', k: 'nation', kw: 'afc asia' },
+    { id: 'caf.nations', name: 'Africa Cup of Nations', short: 'AFCON', k: 'nation', kw: 'caf afcon' },
+    { id: 'conmebol.america', name: 'Copa America', short: 'Copa America', k: 'nation', kw: 'conmebol south america' },
+    { id: 'concacaf.gold', name: 'Gold Cup', short: 'Gold Cup', k: 'nation', kw: 'concacaf north america' },
+    { id: 'aff.championship', name: 'ASEAN Championship', short: 'ASEAN', k: 'nation', kw: 'aff mitsubishi suzuki asia malaysia' },
+    { id: 'uefa.nations', name: 'Nations League', short: 'UNL', k: 'nation', kw: 'uefa europe' },
+    { id: 'fifa.worldq.afc', name: 'World Cup Qualifying: Asia', short: 'WCQ', k: 'nation', kw: 'afc qualifiers' },
+    { id: 'fifa.worldq.uefa', name: 'World Cup Qualifying: Europe', short: 'WCQ', k: 'nation', kw: 'uefa qualifiers' },
+    { id: 'fifa.worldq.conmebol', name: 'World Cup Qualifying: South America', short: 'WCQ', k: 'nation', kw: 'conmebol qualifiers' },
+    { id: 'fifa.worldq.caf', name: 'World Cup Qualifying: Africa', short: 'WCQ', k: 'nation', kw: 'caf qualifiers' },
+    { id: 'fifa.worldq.concacaf', name: 'World Cup Qualifying: Concacaf', short: 'WCQ', k: 'nation', kw: 'north america qualifiers' },
+    { id: 'afc.cupq', name: 'Asian Cup Qualifying', short: 'ACQ', k: 'nation', kw: 'afc asia qualifiers' },
+    { id: 'uefa.euroq', name: 'Euro Qualifying', short: 'Euro Q', k: 'nation', kw: 'uefa qualifiers' },
+    { id: 'fifa.friendly', name: 'International Friendlies', short: 'Friendly', k: 'nation', nt: 1, kw: 'fifa friendly' },
+    { id: 'fifa.wwc', name: "Women's World Cup", short: 'WWC', k: 'nation', kw: 'fifa women' },
   ];
-  const CUPS = LEAGUES.filter(l => l.cup).map(l => l.id);
-  const LEAGUE_NAME = Object.fromEntries(LEAGUES.map(l => [l.id, l.name]));
-  const LEAGUE_SHORT = Object.fromEntries(LEAGUES.map(l => [l.id, l.short]));
+  const LEAGUES = COMPS;
+  const OLD_CUPS = ['uefa.champions', 'uefa.europa', 'uefa.europa.conf'];
+  const KIND = Object.fromEntries(COMPS.map(l => [l.id, l.k]));
+  const NO_TABLE = new Set(COMPS.filter(l => l.nt).map(l => l.id));
+  const LEAGUE_NAME = Object.fromEntries(COMPS.map(l => [l.id, l.name]));
+  const LEAGUE_SHORT = Object.fromEntries(COMPS.map(l => [l.id, l.short]));
   const CREST = {
     '83': ['BAR', '#A50044'], '86': ['RMA', '#1B4F9C'], '382': ['MCI', '#5FA8DC'],
     '363': ['CHE', '#034694'], '1068': ['ATM', '#CB3524'],
@@ -51,6 +102,9 @@
     keys.forEach(k => localStorage.removeItem(k));
   }
 
+  // v3 saves team lists in a short form; clear the old full copies once.
+  try { if (!localStorage.getItem('mc:v3')) { prune(); localStorage.setItem('mc:v3', '1'); } } catch (e) { /* private mode */ }
+
   const num = v => {
     if (v == null) return null;
     if (typeof v === 'object') v = v.displayValue != null ? v.displayValue : v.value;
@@ -77,13 +131,28 @@
     return { id, abbr, name: name || abbr, color: crestColor(id, abbr, raw.color || L.color, raw.alternateColor || L.alt) };
   }
 
+  // Team list of a competition. Only the short list is saved, not the whole feed.
+  const TEAMS_KEY = 'mc:teams:';
+  const TEAMS_MEM = {};
   async function leagueTeams(lg) {
-    const j = await getJSON(SITE + lg + '/teams', 60 * 24 * 7);
-    const arr = (((j.sports || [])[0] || {}).leagues || [])[0];
-    return ((arr && arr.teams) || []).map(x => x.team).filter(Boolean).map(t => ({
-      id: String(t.id), league: lg, name: t.shortDisplayName || t.displayName, full: t.displayName,
-      abbr: (CREST[t.id] && CREST[t.id][0]) || t.abbreviation, color: t.color, alt: t.alternateColor,
-    }));
+    if (TEAMS_MEM[lg]) return TEAMS_MEM[lg];
+    let hit = null;
+    try { hit = JSON.parse(localStorage.getItem(TEAMS_KEY + lg) || 'null'); } catch (e) { hit = null; }
+    if (hit && Date.now() - hit.t < 7 * 24 * 3600000) return (TEAMS_MEM[lg] = hit.l);
+    try {
+      const j = await getJSON(SITE + lg + '/teams', 0, true, true);
+      const arr = (((j.sports || [])[0] || {}).leagues || [])[0];
+      const l = ((arr && arr.teams) || []).map(x => x.team).filter(Boolean).map(t => ({
+        id: String(t.id), league: lg, name: t.shortDisplayName || t.displayName, full: t.displayName,
+        abbr: (CREST[t.id] && CREST[t.id][0]) || t.abbreviation, color: t.color, alt: t.alternateColor,
+      }));
+      if (!l.length && hit) return (TEAMS_MEM[lg] = hit.l);
+      if (l.length) { try { localStorage.setItem(TEAMS_KEY + lg, JSON.stringify({ t: Date.now(), l })); } catch (e) { prune(); } }
+      return (TEAMS_MEM[lg] = l);
+    } catch (e) {
+      if (hit) return (TEAMS_MEM[lg] = hit.l);
+      throw e;
+    }
   }
   const LOOKUPS = {};
   async function lookupFor(lg) {
@@ -115,7 +184,9 @@
       isHome: me.homeAway === 'home', opp: team(op), me: myId, scorers: null,
       round: (ev.week && ev.week.text) || '',
     };
-    e.cup = CUPS.includes(e.league) ? LEAGUE_SHORT[e.league] : '';
+    if (ev.league && ev.league.name && !LEAGUE_NAME[e.league]) LEAGUE_NAME[e.league] = ev.league.name;
+    // A match outside the team's own league is labelled with its competition.
+    e.cup = e.league !== lg ? (LEAGUE_SHORT[e.league] || (ev.league && (ev.league.abbreviation || ev.league.name)) || '') : '';
     setResult(e);
     return e;
   }
@@ -157,10 +228,13 @@
     return e;
   }
 
-  async function standings(lg) {
+  // Table of a competition. With groups (World Cup, Euro), the group that has one of ids.
+  async function standings(lg, ids) {
     const lookup = await lookupFor(lg);
     const j = await getJSON(CORE + lg + '/standings', 30);
-    const group = ((j.children || [])[0] || {}).standings || j.standings || {};
+    const want = new Set((ids || []).map(String));
+    const groups = (j.children || []).map(c => c.standings).filter(Boolean);
+    const group = groups.find(g => (g.entries || []).some(en => want.has(String((en.team || {}).id)))) || groups[0] || j.standings || {};
     const rows = (group.entries || []).map(en => {
       const s = {}, d = {};
       for (const x of en.stats || []) { s[x.name] = x.value != null ? x.value : num(x.displayValue); d[x.name] = x.displayValue; }
@@ -187,18 +261,20 @@
   }
 
   // Everything the club page needs for one club: league and cup matches together.
-  async function club(t, force, cups) {
+  async function club(t, force, comps) {
     const lg = t.league, id = t.id, now = Date.now();
     const sched = (q, ttl) => getJSON(`${SITE}all/teams/${id}/schedule${q}`, force ? 0 : ttl, false, true)
       .catch(() => getJSON(`${SITE}${lg}/teams/${id}/schedule${q}`, force ? 0 : ttl, false, true))
       .catch(() => null);
     const [lookup, past, fut] = await Promise.all([lookupFor(lg), sched('', 15), sched('?fixture=true', 120)]);
     if (!past && !fut) throw new Error('offline');
-    const show = new Set([lg, ...(cups || CUPS)]);
+    // Clubs: their league plus the competitions you picked. National teams: every match.
+    const nation = KIND[lg] === 'nation';
+    const show = new Set([lg, ...(comps || [])]);
     const byId = {};
     for (const ev of [...((past && past.events) || []), ...((fut && fut.events) || [])]) {
       const e = parseEvent(ev, id, lookup, lg);
-      if (e && show.has(e.league) && (!byId[e.id] || e.completed)) byId[e.id] = e;
+      if (e && (nation || show.has(e.league)) && (!byId[e.id] || e.completed)) byId[e.id] = e;
     }
     const evs = Object.values(byId);
     const hot = evs.find(e => !(e.state === 'post' && e.completed) && e.date.getTime() <= now + 5 * 60000 && e.date.getTime() >= now - 3 * 3600000);
@@ -213,7 +289,7 @@
     await Promise.all([
       hot ? matchDetails(hot, lookup, 1).catch(() => null) : null,
       last0 && last0 !== hot ? matchDetails(last0, lookup, now - last0.date.getTime() < 6 * 3600000 ? 10 : 720).catch(() => null) : null,
-      standings(lg).then(tb => { out.table = tb; out.me = tb.find(r => r.team.id === id) || null; }).catch(() => null),
+      NO_TABLE.has(lg) ? null : standings(lg, [id]).then(tb => { out.table = tb; out.me = tb.find(r => r.team.id === id) || null; }).catch(() => null),
       topScorer(lg, id).then(x => { out.top = x; }).catch(() => null),
     ]);
     const live = evs.find(e => e.state === 'in') || null;
@@ -248,5 +324,5 @@
     keys.forEach(k => localStorage.removeItem(k));
   }
 
-  window.FD = { LEAGUES, CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
+  window.FD = { LEAGUES, COMPS, KIND, NO_TABLE, OLD_CUPS, saveSnap, loadSnap, dropSnaps, LEAGUE_NAME, LEAGUE_SHORT, CREST, getJSON, leagueTeams, lookupFor, matchDetails, standings, club, mkTeam };
 })();

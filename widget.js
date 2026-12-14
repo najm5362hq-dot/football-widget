@@ -3,7 +3,7 @@
 // icon-color: deep-purple; icon-glyph: futbol;
 
 /*
-  Tiles Football widget  v1.2
+  Tiles Football widget  v1.5
   Next match, last result with goal scorers, league table, form and stats
   for your teams. Data: ESPN public scores feed (free, no key).
 
@@ -13,20 +13,71 @@
 */
 
 const APP = 'TilesFootball';
-const VERSION = '1.4'; // TILES_FOOTBALL_SCRIPT
-const LEAGUES = [
-  { id: 'esp.1', name: 'La Liga', short: 'La Liga' },
-  { id: 'eng.1', name: 'Premier League', short: 'EPL' },
-  { id: 'ita.1', name: 'Serie A', short: 'Serie A' },
-  { id: 'ger.1', name: 'Bundesliga', short: 'Bundesliga' },
-  { id: 'fra.1', name: 'Ligue 1', short: 'Ligue 1' },
-  { id: 'uefa.champions', name: 'Champions League', short: 'UCL', cup: true },
-  { id: 'uefa.europa', name: 'Europa League', short: 'UEL', cup: true },
-  { id: 'uefa.europa.conf', name: 'Conference League', short: 'UECL', cup: true },
+const VERSION = '1.5'; // TILES_FOOTBALL_SCRIPT
+// Every competition you can pick. k: league, cup (club cup) or nation (national teams).
+// nt: no table for it. kw: extra words the search matches.
+const COMPS = [
+  { id: 'esp.1', name: 'La Liga', short: 'La Liga', k: 'league', kw: 'spain laliga' },
+  { id: 'eng.1', name: 'Premier League', short: 'EPL', k: 'league', kw: 'england epl' },
+  { id: 'ita.1', name: 'Serie A', short: 'Serie A', k: 'league', kw: 'italy' },
+  { id: 'ger.1', name: 'Bundesliga', short: 'Bundesliga', k: 'league', kw: 'germany' },
+  { id: 'fra.1', name: 'Ligue 1', short: 'Ligue 1', k: 'league', kw: 'france' },
+  { id: 'ned.1', name: 'Eredivisie', short: 'Eredivisie', k: 'league', kw: 'netherlands holland dutch' },
+  { id: 'por.1', name: 'Primeira Liga', short: 'Liga Portugal', k: 'league', kw: 'portugal' },
+  { id: 'eng.2', name: 'Championship', short: 'Championship', k: 'league', kw: 'england efl' },
+  { id: 'sco.1', name: 'Scottish Premiership', short: 'SPFL', k: 'league', kw: 'scotland' },
+  { id: 'bel.1', name: 'Belgian Pro League', short: 'Pro League', k: 'league', kw: 'belgium' },
+  { id: 'tur.1', name: 'Super Lig', short: 'Super Lig', k: 'league', kw: 'turkey turkiye' },
+  { id: 'ksa.1', name: 'Saudi Pro League', short: 'SPL', k: 'league', kw: 'saudi arabia roshn' },
+  { id: 'mys.1', name: 'Malaysia Super League', short: 'MSL', k: 'league', kw: 'malaysia liga' },
+  { id: 'jpn.1', name: 'J1 League', short: 'J1', k: 'league', kw: 'japan j.league' },
+  { id: 'aus.1', name: 'A-League Men', short: 'A-League', k: 'league', kw: 'australia' },
+  { id: 'usa.1', name: 'MLS', short: 'MLS', k: 'league', kw: 'usa america major league soccer' },
+  { id: 'mex.1', name: 'Liga MX', short: 'Liga MX', k: 'league', kw: 'mexico' },
+  { id: 'bra.1', name: 'Brasileirao', short: 'Brasileirao', k: 'league', kw: 'brazil serie a' },
+  { id: 'arg.1', name: 'Argentine Primera', short: 'Primera', k: 'league', kw: 'argentina liga profesional' },
+  { id: 'uefa.champions', name: 'Champions League', short: 'UCL', k: 'cup', kw: 'uefa ucl europe' },
+  { id: 'uefa.europa', name: 'Europa League', short: 'UEL', k: 'cup', kw: 'uefa uel europe' },
+  { id: 'uefa.europa.conf', name: 'Conference League', short: 'UECL', k: 'cup', kw: 'uefa uecl europe' },
+  { id: 'uefa.super_cup', name: 'UEFA Super Cup', short: 'Super Cup', k: 'cup', nt: 1, kw: 'europe' },
+  { id: 'fifa.cwc', name: 'Club World Cup', short: 'CWC', k: 'cup', kw: 'fifa' },
+  { id: 'afc.champions', name: 'AFC Champions League Elite', short: 'ACL', k: 'cup', kw: 'asia acl' },
+  { id: 'conmebol.libertadores', name: 'Copa Libertadores', short: 'Libertadores', k: 'cup', kw: 'conmebol south america' },
+  { id: 'conmebol.sudamericana', name: 'Copa Sudamericana', short: 'Sudamericana', k: 'cup', kw: 'conmebol south america' },
+  { id: 'concacaf.champions', name: 'Concacaf Champions Cup', short: 'CCC', k: 'cup', kw: 'north america' },
+  { id: 'caf.champions', name: 'CAF Champions League', short: 'CAF CL', k: 'cup', kw: 'africa' },
+  { id: 'eng.fa', name: 'FA Cup', short: 'FA Cup', k: 'cup', nt: 1, kw: 'england' },
+  { id: 'eng.league_cup', name: 'Carabao Cup', short: 'Carabao', k: 'cup', nt: 1, kw: 'england league cup efl' },
+  { id: 'eng.charity', name: 'Community Shield', short: 'Shield', k: 'cup', nt: 1, kw: 'england' },
+  { id: 'esp.copa_del_rey', name: 'Copa del Rey', short: 'Copa', k: 'cup', nt: 1, kw: 'spain' },
+  { id: 'esp.super_cup', name: 'Supercopa de Espana', short: 'Supercopa', k: 'cup', nt: 1, kw: 'spain super cup' },
+  { id: 'ita.coppa_italia', name: 'Coppa Italia', short: 'Coppa', k: 'cup', nt: 1, kw: 'italy cup' },
+  { id: 'ger.dfb_pokal', name: 'DFB-Pokal', short: 'Pokal', k: 'cup', nt: 1, kw: 'germany cup' },
+  { id: 'fra.coupe_de_france', name: 'Coupe de France', short: 'Coupe', k: 'cup', nt: 1, kw: 'france cup' },
+  { id: 'fifa.world', name: 'World Cup', short: 'WC', k: 'nation', kw: 'fifa' },
+  { id: 'uefa.euro', name: 'Euro', short: 'Euro', k: 'nation', kw: 'uefa european championship' },
+  { id: 'afc.asian.cup', name: 'Asian Cup', short: 'Asian Cup', k: 'nation', kw: 'afc asia' },
+  { id: 'caf.nations', name: 'Africa Cup of Nations', short: 'AFCON', k: 'nation', kw: 'caf afcon' },
+  { id: 'conmebol.america', name: 'Copa America', short: 'Copa America', k: 'nation', kw: 'conmebol south america' },
+  { id: 'concacaf.gold', name: 'Gold Cup', short: 'Gold Cup', k: 'nation', kw: 'concacaf north america' },
+  { id: 'aff.championship', name: 'ASEAN Championship', short: 'ASEAN', k: 'nation', kw: 'aff mitsubishi suzuki asia malaysia' },
+  { id: 'uefa.nations', name: 'Nations League', short: 'UNL', k: 'nation', kw: 'uefa europe' },
+  { id: 'fifa.worldq.afc', name: 'World Cup Qualifying: Asia', short: 'WCQ', k: 'nation', kw: 'afc qualifiers' },
+  { id: 'fifa.worldq.uefa', name: 'World Cup Qualifying: Europe', short: 'WCQ', k: 'nation', kw: 'uefa qualifiers' },
+  { id: 'fifa.worldq.conmebol', name: 'World Cup Qualifying: South America', short: 'WCQ', k: 'nation', kw: 'conmebol qualifiers' },
+  { id: 'fifa.worldq.caf', name: 'World Cup Qualifying: Africa', short: 'WCQ', k: 'nation', kw: 'caf qualifiers' },
+  { id: 'fifa.worldq.concacaf', name: 'World Cup Qualifying: Concacaf', short: 'WCQ', k: 'nation', kw: 'north america qualifiers' },
+  { id: 'afc.cupq', name: 'Asian Cup Qualifying', short: 'ACQ', k: 'nation', kw: 'afc asia qualifiers' },
+  { id: 'uefa.euroq', name: 'Euro Qualifying', short: 'Euro Q', k: 'nation', kw: 'uefa qualifiers' },
+  { id: 'fifa.friendly', name: 'International Friendlies', short: 'Friendly', k: 'nation', nt: 1, kw: 'fifa friendly' },
+  { id: 'fifa.wwc', name: "Women's World Cup", short: 'WWC', k: 'nation', kw: 'fifa women' },
 ];
-const CUPS = LEAGUES.filter(l => l.cup).map(l => l.id);
-const LEAGUE_SHORT = Object.fromEntries(LEAGUES.map(l => [l.id, l.short]));
-const LEAGUE_NAME = Object.fromEntries(LEAGUES.map(l => [l.id, l.name]));
+const LEAGUES = COMPS;
+const OLD_CUPS = ['uefa.champions', 'uefa.europa', 'uefa.europa.conf'];
+const KIND = Object.fromEntries(COMPS.map(l => [l.id, l.k]));
+const NO_TABLE = new Set(COMPS.filter(l => l.nt).map(l => l.id));
+const LEAGUE_SHORT = Object.fromEntries(COMPS.map(l => [l.id, l.short]));
+const LEAGUE_NAME = Object.fromEntries(COMPS.map(l => [l.id, l.name]));
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const CORE = 'https://site.api.espn.com/apis/v2/sports/soccer/';
 
@@ -38,8 +89,8 @@ const CREST = {
 const PALETTE = ['#4F46E5', '#0D9488', '#D97706', '#2563EB', '#9333EA', '#DB2777', '#059669', '#B45309', '#0891B2', '#7C3AED', '#DC2626', '#475569'];
 
 const DEFAULTS = {
-  v: 2,
-  leagues: ['esp.1', 'eng.1', ...CUPS],
+  v: 3,
+  leagues: ['esp.1', 'eng.1', ...OLD_CUPS],
   teams: [
     { id: '83', league: 'esp.1', name: 'Barcelona', full: 'Barcelona', abbr: 'BAR' },
     { id: '86', league: 'esp.1', name: 'Real Madrid', full: 'Real Madrid', abbr: 'RMA' },
@@ -70,7 +121,9 @@ function loadSettings() {
     if (fm.fileExists(SETTINGS)) {
       const s = JSON.parse(fm.readString(SETTINGS));
       // v2 adds the European cups: switch them on for existing setups.
-      if ((s.v || 1) < 2) { s.leagues = [...new Set([...(s.leagues || []), ...CUPS])]; s.v = 2; }
+      if ((s.v || 1) < 2) s.leagues = [...new Set([...(s.leagues || []), ...OLD_CUPS])];
+      // v3: competitions come from the search list; keep only ones it knows.
+      if ((s.v || 1) < 3) { s.leagues = (s.leagues || []).filter(l => KIND[l]); s.v = 3; }
       return { ...clone(DEFAULTS), ...s, show: { ...DEFAULTS.show, ...(s.show || {}) } };
     }
   } catch (e) { console.warn('settings: ' + e); }
@@ -175,7 +228,9 @@ function parseEvent(ev, myId, lookup, lg) {
     round: (ev.week && ev.week.text) || '',
     league: (ev.league && ev.league.slug) || lg,
   };
-  e.cup = CUPS.includes(e.league) ? LEAGUE_SHORT[e.league] : '';
+  if (ev.league && ev.league.name && !LEAGUE_NAME[e.league]) LEAGUE_NAME[e.league] = ev.league.name;
+  // A match outside the team's own league is labelled with its competition.
+  e.cup = e.league !== lg ? (LEAGUE_SHORT[e.league] || (ev.league && (ev.league.abbreviation || ev.league.name)) || '') : '';
   if (e.cup) e.round = e.cup;
   setResult(e);
   return e;
@@ -230,9 +285,15 @@ async function matchDetails(e, lg, lookup, ttl) {
   e.scorers = list;
 }
 
-async function standings(lg, lookup) {
+// Table for a competition. With groups (World Cup, Euro), the group that has myId.
+function pickGroup(j, myId) {
+  const groups = (j.children || []).map(c => c.standings).filter(Boolean);
+  if (!groups.length) return j.standings || {};
+  return groups.find(g => (g.entries || []).some(en => String((en.team || {}).id) === String(myId))) || groups[0];
+}
+async function standings(lg, lookup, myId) {
   const j = await getJSON(CORE + lg + '/standings', 60);
-  const group = ((j.children || [])[0] || {}).standings || j.standings || {};
+  const group = pickGroup(j, myId);
   const rows = (group.entries || []).map(en => {
     const s = {}, d = {};
     for (const x of en.stats || []) { s[x.name] = x.value != null ? x.value : num(x.displayValue); d[x.name] = x.displayValue; }
@@ -273,11 +334,13 @@ async function loadData(t, s) {
   teamsList.forEach(x => { lookup[x.id] = x; });
   if (!past && !fut) throw new Error('offline');
 
-  const show = new Set([lg, ...(s.leagues || []).filter(l => CUPS.includes(l))]);
+  // Clubs: their league plus the competitions you picked. National teams: every match.
+  const nation = KIND[lg] === 'nation';
+  const show = new Set([lg, ...(s.leagues || [])]);
   const byId = {};
   for (const ev of [...((past && past.events) || []), ...((fut && fut.events) || [])]) {
     const e = parseEvent(ev, id, lookup, lg);
-    if (e && show.has(e.league) && (!byId[e.id] || e.completed)) byId[e.id] = e;
+    if (e && (nation || show.has(e.league)) && (!byId[e.id] || e.completed)) byId[e.id] = e;
   }
   const evs = Object.values(byId);
 
@@ -303,7 +366,7 @@ async function loadData(t, s) {
   };
   // Table and top scorer load side by side.
   await Promise.all([
-    (s.show.standings || s.show.goals) ? standings(lg, lookup).then(tb => {
+    (s.show.standings || s.show.goals) && !NO_TABLE.has(lg) ? standings(lg, lookup, id).then(tb => {
       D.table = tb; D.me = tb.find(r => r.team.id === id) || null;
     }).catch(e => console.warn('table: ' + e)) : null,
     s.show.topScorer ? topScorer(lg, id).then(x => { D.top = x; }).catch(e => console.warn('top: ' + e)) : null,
@@ -797,17 +860,19 @@ async function buildWidget(size, param) {
 
 // ---------- setup screen ----------
 
-async function allTeams() {
-  const lists = await Promise.all(LEAGUES.map(l => leagueTeams(l.id).catch(() => [])));
-  const seen = new Set();
-  return lists.flat().filter(t => !seen.has(t.id) && seen.add(t.id)).map(t => ({ id: t.id, league: t.league, name: t.name, full: t.full, abbr: t.abbr, color: crestColor(t.id, t.abbr, t.color, t.alt) }));
+const compact = t => ({ id: t.id, league: t.league, name: t.name, full: t.full, abbr: t.abbr, color: crestColor(t.id, t.abbr, t.color, t.alt) });
+
+// Teams of the competitions you picked, one entry per team.
+async function teamsFor(ids) {
+  const lists = await Promise.all((ids || []).map(l => leagueTeams(l).catch(() => [])));
+  return lists.flat().map(compact);
 }
 
 async function setupScreen() {
   const s = loadSettings();
-  const teams = await allTeams();
+  const teams = await teamsFor(s.leagues);
   for (const t of s.teams) t.color = t.color || crestColor(t.id, t.abbr);
-  const data = { settings: s, leagues: LEAGUES, teams };
+  const data = { settings: s, comps: COMPS, teams, site: SITE };
   const wv = new WebView();
   let saved = null;
   wv.shouldAllowRequest = req => {
@@ -823,7 +888,26 @@ async function setupScreen() {
     return !u.startsWith('tileswidget://');
   };
   await wv.loadHTML(setupHTML(data));
-  await wv.present(false);
+  // While the screen is open, load the teams of any competition you add
+  // (the page asks for them when it can't load them itself).
+  let open = true;
+  const shown = wv.present(false).finally(() => { open = false; });
+  if (typeof Timer !== 'undefined') {
+    (async () => {
+      while (open) {
+        await new Promise(r => Timer.schedule(500, false, r));
+        if (!open) break;
+        try {
+          const need = JSON.parse((await wv.evaluateJavaScript('JSON.stringify(window.__need||[])')) || '[]');
+          for (const lg of need) {
+            const list = await leagueTeams(lg).then(l => l.map(compact)).catch(() => null);
+            if (open) await wv.evaluateJavaScript('window.__got(' + JSON.stringify(lg) + ',' + JSON.stringify(list).replace(/</g, '\\u003c') + ')');
+          }
+        } catch (e) { /* screen closed */ }
+      }
+    })();
+  }
+  await shown;
   if (!saved) {
     try {
       const r = await wv.evaluateJavaScript('window.__saved || ""');
@@ -838,8 +922,8 @@ function setupHTML(data) {
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
-:root{--bg:#F4F5F8;--card:#FFFFFF;--fg:#111827;--sub:#6B7280;--field:#EEF0F4;--line:#EEF0F4;--accent:#7C3AED;--soft:rgba(124,58,237,.12);--glow:0 0 0 4px rgba(124,58,237,.20);--off:#D9DCE3;--chip:#FFFFFF;--seg:#E6E8EE;--segOn:#FFFFFF}
-@media (prefers-color-scheme:dark){:root{--bg:#0B0C10;--card:#17191F;--fg:#F3F4F6;--sub:#9CA3AF;--field:#1F222A;--line:#24272F;--accent:#A78BFA;--soft:rgba(167,139,250,.16);--glow:0 0 0 4px rgba(167,139,250,.25);--off:#3A3E48;--chip:#1F222A;--seg:#1F222A;--segOn:#30343E}}
+:root{--bg:#F4F5F8;--card:#FFFFFF;--fg:#111827;--sub:#6B7280;--field:#EEF0F4;--line:#EEF0F4;--accent:#7C3AED;--soft:rgba(124,58,237,.12);--glow:0 0 0 4px rgba(124,58,237,.20);--off:#D9DCE3;--chip:#FFFFFF;--seg:#E6E8EE;--segOn:#FFFFFF;--kl:#7C3AED;--kc:#D97706;--kn:#0D9488}
+@media (prefers-color-scheme:dark){:root{--bg:#0B0C10;--card:#17191F;--fg:#F3F4F6;--sub:#9CA3AF;--field:#1F222A;--line:#24272F;--accent:#A78BFA;--soft:rgba(167,139,250,.16);--glow:0 0 0 4px rgba(167,139,250,.25);--off:#3A3E48;--chip:#1F222A;--seg:#1F222A;--segOn:#30343E;--kl:#7C3AED;--kc:#D97706;--kn:#0D9488}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px -apple-system,system-ui,sans-serif;padding:14px 16px 40px}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -851,23 +935,33 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .field{height:46px;border-radius:14px;background:var(--field);display:flex;align-items:center;gap:10px;padding:0 14px;border:1.5px solid transparent;transition:box-shadow .15s,border-color .15s}
 .field.focus{border-color:var(--accent);box-shadow:var(--glow)}
 .field .ic{color:var(--accent)}
-.field .grow{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .field input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;outline:none}
 .field input::placeholder{color:var(--sub)}
+.field input::-webkit-search-cancel-button{display:none}
+.clr{width:28px;height:28px;border-radius:28px;border:0;background:transparent;color:var(--sub);display:flex;align-items:center;justify-content:center;padding:0}
 .plus{width:28px;height:28px;border-radius:28px;border:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center}
 .plus svg{width:15px;height:15px;stroke-width:2.6}
 .list{background:var(--card);border-radius:16px;overflow:hidden;margin-top:8px}
-.opt{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-bottom:1px solid var(--line)}
+.opt{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-bottom:1px solid var(--line)}
 .opt:last-child{border-bottom:0}
 .opt .n{flex:1;font-weight:500}
 .opt .s{font-size:12px;color:var(--sub)}
-.opt .ck{color:var(--accent);opacity:0}
-.opt.on .ck{opacity:1}
+.grp{font-size:12px;font-weight:600;color:var(--sub);padding:10px 14px 4px;border-bottom:1px solid var(--line)}
+.copt{display:flex;align-items:center;gap:12px;min-height:58px;padding:7px 14px;border-bottom:1px solid var(--line)}
+.copt:last-child{border-bottom:0}
+.copt .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.copt .tx b{font-weight:600;font-size:15px}
+.copt .tx small{font-size:12.5px;color:var(--sub)}
+.kb{border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.kb.league{background:var(--kl)}.kb.cup{background:var(--kc)}.kb.nation{background:var(--kn)}
+.pk{width:30px;height:30px;border-radius:30px;border:0;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.pk svg{width:16px;height:16px;stroke-width:2.6}
+.copt.on .pk{background:var(--accent);color:#fff}
 .crest{border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:none;letter-spacing:-.2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{height:34px;border-radius:36px;background:var(--chip);border:1px solid var(--line);display:flex;align-items:center;gap:7px;padding:0 6px;font-weight:600;font-size:14px}
 .chip .star{width:13px;height:13px;color:#F59E0B;fill:#F59E0B;stroke-width:2}
-.chip .x{width:22px;height:22px;border-radius:22px;border:0;background:var(--field);color:var(--sub);display:flex;align-items:center;justify-content:center}
+.chip .x{width:22px;height:22px;border-radius:22px;border:0;background:var(--field);color:var(--sub);display:flex;align-items:center;justify-content:center;padding:0}
 .chip .x svg{width:12px;height:12px;stroke-width:2.6}
 .hint{font-size:12px;color:var(--sub);margin:8px 4px 0}
 .row{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-bottom:1px solid var(--line)}
@@ -892,11 +986,12 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
   <h1>Widget setup</h1>
   <button class="ib p" id="save" aria-label="Save"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button>
 </div>
-<div class="lbl">Leagues</div>
-<div class="field" id="lgField"><svg class="ic" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><div class="grow" id="lgText"></div><svg viewBox="0 0 24 24" style="color:var(--sub)"><path d="m6 9 6 6 6-6"/></svg></div>
-<div class="list hide" id="lgList"></div>
+<div class="lbl">Competitions</div>
+<div class="field" id="cField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="cq" type="search" placeholder="Search competition" autocomplete="off" autocorrect="off"><button class="clr hide" id="cClr" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="list hide" id="cResults"></div>
+<div class="chips" id="cChips"></div>
 <div class="lbl">Teams</div>
-<div class="field" id="qField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="q" placeholder="Search team" autocomplete="off" autocorrect="off"><button class="plus" id="add" aria-label="Add team"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="field" id="qField"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="q" placeholder="Search team or country" autocomplete="off" autocorrect="off"><button class="plus" id="add" aria-label="Add team"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div class="list hide" id="results"></div>
 <div class="chips" id="chips"></div>
 <div class="hint">Tap a team to make it the default. Each widget can show another team: long press it, Edit Widget, Parameter.</div>
@@ -910,29 +1005,102 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 const DATA=${json};
 const S=JSON.parse(JSON.stringify(DATA.settings));
 const $=id=>document.getElementById(id);
-const IC={calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',ball:'<circle cx="12" cy="12" r="10"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4zM12 7.5V2.5M16 10.4l4.6-1.6M14.5 15.1l2.8 4M9.5 15.1l-2.8 4M8 10.4 3.4 8.8"/>',activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',star:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',auto:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'};
+const IC={calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',ball:'<circle cx="12" cy="12" r="10"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4zM12 7.5V2.5M16 10.4l4.6-1.6M14.5 15.1l2.8 4M9.5 15.1l-2.8 4M8 10.4 3.4 8.8"/>',activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',plus:'<path d="M12 5v14M5 12h14"/>',star:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',auto:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',cup:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'};
 const svg=(n,c='')=>'<svg viewBox="0 0 24 24" class="'+c+'">'+IC[n]+'</svg>';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const LN=Object.fromEntries(DATA.leagues.map(l=>[l.id,l.name]));
+const COMPS=DATA.comps, CBY=Object.fromEntries(COMPS.map(c=>[c.id,c]));
+const KLABEL={league:'League',cup:'Club cup',nation:'National teams'}, KICON={league:'list',cup:'cup',nation:'globe'}, KRANK={league:0,nation:1,cup:2};
+const LN=id=>(CBY[id]||{}).name||id;
+const kb=(k,d)=>'<span class="kb '+k+'" style="width:'+d+'px;height:'+d+'px">'+svg(KICON[k]).replace('<svg','<svg style="width:'+Math.round(d*.55)+'px;height:'+Math.round(d*.55)+'px"')+'</span>';
 const crest=(t,d)=>'<span class="crest" style="width:'+d+'px;height:'+d+'px;background:'+esc(t.color||'#7C3AED')+';font-size:'+Math.round(d*.3)+'px">'+esc(t.abbr||'')+'</span>';
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600)}
-function renderLeagues(){
-  $('lgText').textContent=S.leagues.map(l=>LN[l]).filter(Boolean).join(', ')||'Pick leagues';
-  $('lgList').innerHTML=DATA.leagues.map(l=>'<div class="opt'+(S.leagues.includes(l.id)?' on':'')+'" data-l="'+l.id+'"><span class="n">'+esc(l.name)+'</span>'+svg('check','ck')+'</div>').join('');
+S.leagues=(S.leagues||[]).filter(id=>CBY[id]);
+
+// ----- competitions -----
+let cOpen=false;
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+function compHits(){
+  const q=norm($('cq').value.trim());
+  if(!q)return COMPS;
+  const words=q.split(/\\s+/);
+  const score=c=>{const n=norm(c.name);return n.split(/[^a-z0-9]+/).includes(q)?2:n.startsWith(q)?1:0};
+  return COMPS.filter(c=>{const h=norm(c.name+' '+c.short+' '+(c.kw||''));return words.every(w=>h.includes(w))})
+    .sort((a,b)=>score(b)-score(a));
 }
-$('lgField').onclick=()=>$('lgList').classList.toggle('hide');
-$('lgList').onclick=e=>{const o=e.target.closest('.opt');if(!o)return;const id=o.dataset.l;S.leagues=S.leagues.includes(id)?S.leagues.filter(x=>x!==id):[...S.leagues,id];renderLeagues();search()};
+function compRow(c){const on=S.leagues.includes(c.id);return '<div class="copt'+(on?' on':'')+'" data-c="'+c.id+'">'+kb(c.k,34)+'<span class="tx"><b>'+esc(c.name)+'</b><small>'+KLABEL[c.k]+'</small></span><button class="pk" aria-label="'+(on?'Remove':'Add')+'">'+svg(on?'check':'plus')+'</button></div>'}
+function renderComps(){
+  const r=$('cResults');
+  $('cClr').classList.toggle('hide',!cOpen);
+  $('cField').classList.toggle('focus',cOpen);
+  if(!cOpen){r.classList.add('hide')}else{
+    r.classList.remove('hide');
+    const hits=compHits(),q=$('cq').value.trim();
+    if(!hits.length)r.innerHTML='<div class="opt"><span class="n s">No competition found</span></div>';
+    else if(q)r.innerHTML=hits.map(compRow).join('');
+    else r.innerHTML=['league','cup','nation'].map(k=>'<div class="grp">'+(k==='league'?'Leagues':k==='cup'?'Club cups':'National teams')+'</div>'+hits.filter(c=>c.k===k).map(compRow).join('')).join('');
+  }
+  $('cChips').innerHTML=S.leagues.map(id=>CBY[id]).filter(Boolean).map(c=>'<div class="chip">'+kb(c.k,24)+'<span>'+esc(c.name)+'</span><button class="x" data-rmc="'+c.id+'" aria-label="Remove">'+svg('x')+'</button></div>').join('');
+}
+function toggleComp(id){
+  if(S.leagues.includes(id))S.leagues=S.leagues.filter(x=>x!==id);
+  else{S.leagues=[...S.leagues,id];need(id)}
+  renderComps();search();
+}
+$('cq').onfocus=()=>{cOpen=true;renderComps()};
+$('cq').oninput=()=>{cOpen=true;renderComps()};
+$('cq').onkeydown=e=>{if(e.key==='Enter'){const h=compHits();if(h[0]&&$('cq').value.trim())toggleComp(h[0].id);$('cq').value='';renderComps()}};
+$('cField').onclick=e=>{if(e.target.closest('#cClr'))return;$('cq').focus()};
+$('cClr').onclick=e=>{e.stopPropagation();if($('cq').value){$('cq').value='';$('cq').focus();renderComps()}else{cOpen=false;$('cq').blur();renderComps()}};
+$('cResults').onmousedown=e=>e.preventDefault();
+$('cResults').onclick=e=>{const o=e.target.closest('.copt');if(o)toggleComp(o.dataset.c)};
+$('cChips').onclick=e=>{const b=e.target.closest('[data-rmc]');if(b)toggleComp(b.dataset.rmc)};
+document.addEventListener('click',e=>{if(cOpen&&!e.target.closest('#cField')&&!e.target.closest('#cResults')&&!e.target.closest('#cChips')){cOpen=false;$('cq').value='';renderComps()}});
+
+// ----- team lists of each competition -----
+const TEAMS={};
+for(const t of DATA.teams)(TEAMS[t.league]=TEAMS[t.league]||[]).push(t);
+for(const id of S.leagues)if(!TEAMS[id])TEAMS[id]=null;
+window.__need=[];
+const FAILED={};
+window.__got=(lg,list)=>{window.__need=window.__need.filter(x=>x!==lg);if(list)TEAMS[lg]=list;else FAILED[lg]=1;search()};
+const hex=c=>/^[0-9a-f]{6}$/i.test(String(c||''))?'#'+c:'';
+async function need(lg){
+  if(TEAMS[lg])return;
+  delete FAILED[lg];
+  try{
+    const ctl=new AbortController();setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch(DATA.site+lg+'/teams',{signal:ctl.signal});
+    const j=await r.json();
+    const arr=(((j.sports||[])[0]||{}).leagues||[])[0];
+    const list=((arr&&arr.teams)||[]).map(x=>x.team).filter(Boolean).map(t=>({id:String(t.id),league:lg,name:t.shortDisplayName||t.displayName,full:t.displayName,abbr:t.abbreviation,color:hex(t.color)||'#7C3AED'}));
+    if(!list.length)throw new Error('empty');
+    TEAMS[lg]=list;search();
+  }catch(e){if(!TEAMS[lg]&&!window.__need.includes(lg))window.__need.push(lg)}
+}
+S.leagues.forEach(id=>{if(!TEAMS[id])need(id)});
+
+// ----- teams -----
 function matches(){
-  const q=$('q').value.trim().toLowerCase();
+  const q=norm($('q').value.trim());
   if(!q)return[];
-  const have=new Set(S.teams.map(t=>t.id));
-  return DATA.teams.filter(t=>S.leagues.includes(t.league)&&!have.has(t.id)&&(t.name+' '+t.full+' '+t.abbr).toLowerCase().includes(q)).slice(0,6);
+  const have=new Set(S.teams.map(t=>t.id)),best={};
+  S.leagues.forEach((lg,i)=>{for(const t of TEAMS[lg]||[]){
+    if(have.has(t.id)||!norm(t.name+' '+t.full+' '+t.abbr).includes(q))continue;
+    const k=(CBY[lg]||{}).k,rank=(KRANK[k]??3)*100+COMPS.findIndex(c=>c.id===lg);
+    if(!best[t.id]||rank<best[t.id].rank)best[t.id]={t,rank};
+  }});
+  return Object.values(best).sort((a,b)=>(norm(b.t.name).startsWith(q)?1:0)-(norm(a.t.name).startsWith(q)?1:0)||a.rank-b.rank).map(x=>x.t).slice(0,6);
 }
 function search(){
   const m=matches(),r=$('results');
   if(!$('q').value.trim()){r.classList.add('hide');return}
   r.classList.remove('hide');
-  r.innerHTML=m.length?m.map(t=>'<div class="opt" data-id="'+t.id+'" data-lg="'+t.league+'">'+crest(t,26)+'<span class="n">'+esc(t.name)+'</span><span class="s">'+esc(LN[t.league]||'')+'</span></div>').join(''):(DATA.teams.length?'<div class="opt"><span class="n s">No team found in your leagues</span></div>':'<div class="opt"><span class="n s">Team list needs internet. Try again later.</span></div>');
+  const waiting=S.leagues.filter(l=>!TEAMS[l]&&!FAILED[l]),failed=S.leagues.filter(l=>FAILED[l]);
+  let html=m.map(t=>'<div class="opt" data-id="'+t.id+'" data-lg="'+t.league+'">'+crest(t,26)+'<span class="n">'+esc(t.name)+'</span><span class="s">'+esc(LN(t.league))+'</span></div>').join('');
+  if(!m.length)html=S.leagues.length?'<div class="opt"><span class="n s">No team found in your competitions</span></div>':'<div class="opt"><span class="n s">Add a competition first</span></div>';
+  if(waiting.length)html+='<div class="opt"><span class="n s">Loading teams of '+esc(waiting.map(LN).join(', '))+'</span></div>';
+  if(failed.length)html+='<div class="opt"><span class="n s">Couldn\\'t load '+esc(failed.map(LN).join(', '))+'. Check your internet.</span></div>';
+  r.innerHTML=html;
 }
 function addTeam(t){
   if(!t||S.teams.some(x=>x.id===t.id))return;
@@ -945,13 +1113,13 @@ $('q').onfocus=()=>$('qField').classList.add('focus');
 $('q').onblur=()=>setTimeout(()=>$('qField').classList.remove('focus'),150);
 $('q').onkeydown=e=>{if(e.key==='Enter'){addTeam(matches()[0]);$('q').blur()}};
 $('add').onclick=e=>{e.preventDefault();addTeam(matches()[0])};
-$('results').onclick=e=>{const o=e.target.closest('.opt');if(!o||!o.dataset.id)return;addTeam(DATA.teams.find(t=>t.id===o.dataset.id&&t.league===o.dataset.lg))};
+$('results').onclick=e=>{const o=e.target.closest('.opt');if(!o||!o.dataset.id)return;addTeam((TEAMS[o.dataset.lg]||[]).find(t=>t.id===o.dataset.id))};
 function renderChips(){
   $('chips').innerHTML=S.teams.map(t=>'<div class="chip" data-id="'+t.id+'">'+crest(t,24)+'<span>'+esc(t.name)+'</span>'+(S.fav===t.id?svg('star','star'):'')+'<button class="x" data-rm="'+t.id+'" aria-label="Remove">'+svg('x')+'</button></div>').join('');
 }
 $('chips').onclick=e=>{
   const rm=e.target.closest('[data-rm]');
-  if(rm){S.teams=S.teams.filter(t=>t.id!==rm.dataset.rm);if(S.fav===rm.dataset.rm)S.fav=(S.teams[0]||{}).id||null;renderChips();return}
+  if(rm){S.teams=S.teams.filter(t=>t.id!==rm.dataset.rm);if(S.fav===rm.dataset.rm)S.fav=(S.teams[0]||{}).id||null;renderChips();search();return}
   const c=e.target.closest('.chip');if(c){S.fav=c.dataset.id;renderChips()}
 };
 const ITEMS=[['next','calendar','Next match'],['last','history','Last result'],['standings','list','Standings'],['scorers','ball','Goal scorers'],['form','activity','Form'],['goals','target','Goal stats'],['topScorer','user','Top scorer']];
@@ -970,7 +1138,7 @@ $('save').onclick=()=>{
   toast('Saved. Swipe down to close.');
 };
 $('cancel').onclick=()=>{window.__saved='';toast('Not saved. Swipe down to close.')};
-renderLeagues();renderChips();renderItems();
+renderComps();renderChips();renderItems();
 seg('size','size',[['small','S'],['medium','M'],['large','L']]);
 seg('theme','theme',[['auto','Auto','auto'],['light','Light','sun'],['dark','Dark','moon']]);
 </script></body></html>`;

@@ -10,7 +10,7 @@
     ],
     fav: '83',
     theme: 'auto',
-    cups: FD.CUPS.slice(),
+    comps: ['esp.1', 'eng.1', ...FD.OLD_CUPS],
   };
   const S = load();
   const params = new URLSearchParams(location.search);
@@ -21,14 +21,21 @@
   const state = {
     tab: ['home', 'matches', 'table', 'teams'].includes(params.get('tab')) ? params.get('tab') : 'home',
     team: [...S.teams, ...extra].some(t => t.id === params.get('team')) ? params.get('team') : (S.teams.some(t => t.id === S.fav) ? S.fav : (S.teams[0] || {}).id),
-    filter: 'all', tableLg: null, addLg: 'esp.1', query: '', clubs: {}, busy: false,
+    filter: 'all', tableLg: null, query: '', cquery: '', clubs: {}, busy: false,
   };
   const view = document.getElementById('view');
   // Show the last saved data straight away, then refresh it.
   [...S.teams, ...extra].forEach(t => { const r = FD.loadSnap(t.id); if (r) state.clubs[t.id] = { d: r.d, at: 0 }; });
 
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.teams)) return { ...DEFAULTS, ...s }; } catch (e) { /* defaults */ }
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (s && Array.isArray(s.teams)) {
+        // Older versions kept leagues per club and on/off cups; now one list of competitions.
+        if (!Array.isArray(s.comps)) { s.comps = [...new Set([...s.teams.map(t => t.league), ...(s.cups || FD.OLD_CUPS)])].filter(id => FD.KIND[id]); delete s.cups; }
+        return { ...DEFAULTS, ...s };
+      }
+    } catch (e) { /* defaults */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
   }
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -68,6 +75,8 @@
     x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     cup: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+    globe: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
   };
   const ordinal = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   const sameDay = (a, b) => a.toDateString() === b.toDateString();
@@ -98,7 +107,7 @@
     if (!t) return null;
     if (!force && state.clubs[id] && Date.now() - state.clubs[id].at < 60000) return state.clubs[id].d;
     if (!force && pending[id]) return pending[id];
-    pending[id] = FD.club(t, force, S.cups).then(d => {
+    pending[id] = FD.club(t, force, S.comps).then(d => {
       state.clubs[id] = { d, at: Date.now() };
       FD.saveSnap(id, d);
       return d;
@@ -227,14 +236,14 @@
   }
 
   async function table(force) {
-    const lgs = [...new Set([...S.teams.map(t => t.league), ...FD.CUPS.filter(c => S.cups.includes(c))])];
+    const lgs = [...new Set([...S.teams.map(t => t.league), ...S.comps])].filter(l => !FD.NO_TABLE.has(l));
     if (!state.tableLg || !lgs.includes(state.tableLg)) state.tableLg = (teamOf(state.team) || S.teams[0] || {}).league || lgs[0];
     const chips = `<div class="chips">${lgs.map(l => `<button class="fchip${l === state.tableLg ? ' on' : ''}" data-lg="${esc(l)}">${esc(lgName(l))}</button>`).join('')}</div>`;
     view.innerHTML = topBar('Table', lgName(state.tableLg)) + chips + `<div class="skel" style="height:520px"></div>`;
     const lg = state.tableLg;
     try {
       if (force) await FD.getJSON('https://site.api.espn.com/apis/v2/sports/soccer/' + lg + '/standings', 0, true);
-      const rows = await FD.standings(lg);
+      const rows = await FD.standings(lg, S.teams.map(t => t.id));
       if (state.tab !== 'table' || state.tableLg !== lg) return;
       view.innerHTML = topBar('Table', lgName(lg)) + chips + `<div class="tile">${tableRows(rows, S.teams.map(t => t.id))}</div>`;
     } catch (e) {
@@ -243,30 +252,75 @@
   }
 
   let searchTimer = null;
+  const KLABEL = { league: 'League', cup: 'Club cup', nation: 'National teams' };
+  const KGROUP = { league: 'Leagues', cup: 'Club cups', nation: 'National teams' };
+  const kb = (k, d) => `<span class="kb ${k}" style="--s:${d}px">${k === 'league' ? I.list : k === 'cup' ? I.cup : I.globe}</span>`;
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   async function teams() {
     const list = S.teams.map(t => `<div class="trow">${crest({ ...t, color: (FD.CREST[t.id] || [])[1] }, 34)}<span class="nm"><b>${esc(t.name)}</b><small>${esc(lgName(t.league))}</small></span>
       <button class="sbtn${S.fav === t.id ? ' fav' : ''}" data-fav="${esc(t.id)}" aria-label="Make favourite">${I.star}</button>
       <button class="sbtn" data-del="${esc(t.id)}" aria-label="Remove" ${S.teams.length < 2 ? 'disabled' : ''}>${I.x}</button></div>`).join('');
-    const lgChips = `<div class="chips">${FD.LEAGUES.filter(l => !l.cup).map(l => `<button class="fchip${l.id === state.addLg ? ' on' : ''}" data-addlg="${l.id}">${esc(l.name)}</button>`).join('')}</div>`;
     view.innerHTML = topBar('Teams', 'Clubs you follow') +
       `<div class="tile">${list}</div>` +
-      `<div class="tile">${head(I.plus.replace('<svg', '<svg class="ic"'), 'Add a club')}${lgChips}<label class="search">${I.search}<input id="q" type="search" placeholder="Search" autocomplete="off" value="${esc(state.query)}"></label><div id="results"></div></div>` +
-      `<div class="tile">${head(I.cup, 'Competitions')}${FD.LEAGUES.filter(l => l.cup).map(l => `<button class="trow toggle" data-cup="${l.id}" role="switch" aria-checked="${S.cups.includes(l.id)}"><span class="nm"><b>${esc(l.name)}</b><small>Matches, results and table</small></span><span class="sw${S.cups.includes(l.id) ? ' on' : ''}"><i></i></span></button>`).join('')}</div>` +
+      `<div class="tile">${head(I.plus.replace('<svg', '<svg class="ic"'), 'Add a club')}<label class="search">${I.search}<input id="q" type="search" placeholder="Search team or country" autocomplete="off" value="${esc(state.query)}"></label><div id="results"></div></div>` +
+      `<div class="tile">${head(I.cup, 'Competitions')}<label class="search" id="cField">${I.search}<input id="cq" type="search" placeholder="Search competition" autocomplete="off" value="${esc(state.cquery)}"><button class="clr${state.copen ? '' : ' hide'}" id="cClr" aria-label="Close">${I.x}</button></label><div id="cResults"></div><div class="cchips" id="cChips"></div></div>` +
       `<div class="tile">${head(I.auto.replace('<svg', '<svg class="ic"'), 'Theme')}<div class="seg">${['auto', 'light', 'dark'].map(m => `<button class="${S.theme === m ? 'on' : ''}" data-setTheme="${m}" aria-label="${m}">${I[m === 'light' ? 'sun' : m === 'dark' ? 'moon' : 'auto']}</button>`).join('')}</div></div>` +
       `<div class="note">Data: ESPN public scores feed. Times in your phone's time zone.</div>`;
     const q = document.getElementById('q');
     q.addEventListener('input', () => { state.query = q.value; clearTimeout(searchTimer); searchTimer = setTimeout(showResults, 150); });
+    const cq = document.getElementById('cq');
+    cq.addEventListener('focus', () => { state.copen = true; showComps(); });
+    cq.addEventListener('input', () => { state.cquery = cq.value; state.copen = true; showComps(); });
+    cq.addEventListener('keydown', e => { if (e.key === 'Enter') { const h = compHits(); if (h[0] && state.cquery.trim()) toggleComp(h[0].id); state.cquery = ''; cq.value = ''; showComps(); } });
+    document.getElementById('cResults').addEventListener('mousedown', e => e.preventDefault());
     showResults();
+    showComps();
   }
+  function compHits() {
+    const q = norm(state.cquery.trim());
+    if (!q) return FD.COMPS;
+    const words = q.split(/\s+/);
+    const score = c => { const n = norm(c.name); return n.split(/[^a-z0-9]+/).includes(q) ? 2 : n.startsWith(q) ? 1 : 0; };
+    return FD.COMPS.filter(c => { const h = norm(`${c.name} ${c.short} ${c.kw || ''}`); return words.every(w => h.includes(w)); }).sort((a, b) => score(b) - score(a));
+  }
+  function showComps() {
+    const box = document.getElementById('cResults'), chips = document.getElementById('cChips');
+    if (!box) return;
+    document.getElementById('cClr').classList.toggle('hide', !state.copen);
+    const row = c => { const on = S.comps.includes(c.id); return `<div class="trow crow${on ? ' on' : ''}" data-comp="${c.id}">${kb(c.k, 34)}<span class="nm"><b>${esc(c.name)}</b><small>${KLABEL[c.k]}</small></span><span class="pk">${on ? I.check : I.plus}</span></div>`; };
+    if (!state.copen) box.innerHTML = '';
+    else {
+      const hits = compHits();
+      box.innerHTML = !hits.length ? `<div class="note">No competition found.</div>`
+        : state.cquery.trim() ? hits.map(row).join('')
+          : ['league', 'cup', 'nation'].map(k => `<div class="grp">${KGROUP[k]}</div>${hits.filter(c => c.k === k).map(row).join('')}`).join('');
+    }
+    chips.innerHTML = S.comps.map(id => FD.COMPS.find(c => c.id === id)).filter(Boolean).map(c => `<span class="cchip">${kb(c.k, 24)}<span>${esc(c.name)}</span><button class="x" data-rmcomp="${c.id}" aria-label="Remove">${I.x}</button></span>`).join('');
+  }
+  function toggleComp(id) {
+    S.comps = S.comps.includes(id) ? S.comps.filter(x => x !== id) : [...S.comps, id];
+    save(); FD.dropSnaps(); Object.values(state.clubs).forEach(c => { c.at = 0; }); warmed = false;
+    showComps(); showResults();
+  }
+  // Teams of every competition you picked, best match first.
   async function showResults() {
     const box = document.getElementById('results');
     if (!box) return;
-    let all = [];
-    try { all = await FD.leagueTeams(state.addLg); } catch (e) { box.innerHTML = `<div class="note">Couldn't load clubs. Check your internet connection.</div>`; return; }
-    const q = state.query.trim().toLowerCase();
-    const have = new Set(S.teams.map(t => t.id));
-    const hits = all.filter(t => !have.has(t.id) && (!q || (t.full + ' ' + t.name + ' ' + t.abbr).toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name)).slice(0, q ? 12 : 6);
-    box.innerHTML = hits.map(t => `<div class="trow">${crest(FD.mkTeam({ id: t.id, shortDisplayName: t.name, abbreviation: t.abbr, color: t.color, alternateColor: t.alt }), 30)}<span class="nm"><b>${esc(t.name)}</b><small>${esc(lgName(t.league))}</small></span><button class="sbtn add" data-add="${esc(t.id)}" data-addname="${esc(t.name)}" data-addabbr="${esc(t.abbr)}" aria-label="Add">${I.plus}</button></div>`).join('') || `<div class="note">No clubs found.</div>`;
+    const q = norm(state.query.trim());
+    if (!q) { box.innerHTML = ''; return; }
+    const lists = await Promise.all(S.comps.map(lg => FD.leagueTeams(lg).then(l => [lg, l]).catch(() => [lg, null])));
+    if (norm(state.query.trim()) !== q || !document.getElementById('results')) return;
+    const have = new Set(S.teams.map(t => t.id)), best = {}, rank = { league: 0, nation: 1, cup: 2 };
+    for (const [lg, l] of lists) for (const t of l || []) {
+      if (have.has(t.id) || !norm(`${t.full} ${t.name} ${t.abbr}`).includes(q)) continue;
+      const r = (rank[FD.KIND[lg]] ?? 3) * 100 + FD.COMPS.findIndex(c => c.id === lg);
+      if (!best[t.id] || r < best[t.id].r) best[t.id] = { t, r };
+    }
+    const hits = Object.values(best).sort((a, b) => (norm(b.t.name).startsWith(q) ? 1 : 0) - (norm(a.t.name).startsWith(q) ? 1 : 0) || a.r - b.r).map(x => x.t).slice(0, 12);
+    const failed = lists.filter(([, l]) => !l).map(([lg]) => lgName(lg));
+    box.innerHTML = (hits.map(t => `<div class="trow">${crest(FD.mkTeam({ id: t.id, shortDisplayName: t.name, abbreviation: t.abbr, color: t.color, alternateColor: t.alt }), 30)}<span class="nm"><b>${esc(t.name)}</b><small>${esc(lgName(t.league))}</small></span><button class="sbtn add" data-add="${esc(t.id)}" data-addlg="${esc(t.league)}" data-addname="${esc(t.name)}" data-addabbr="${esc(t.abbr)}" aria-label="Add">${I.plus}</button></div>`).join('')
+      || `<div class="note">${S.comps.length ? 'No team found in your competitions.' : 'Add a competition first.'}</div>`)
+      + (failed.length ? `<div class="note">Couldn't load ${esc(failed.join(', '))}. Check your internet connection.</div>` : '');
   }
 
   // ---------- routing and refresh ----------
@@ -288,6 +342,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastRender > 120000) render(true); });
 
   document.addEventListener('click', async ev => {
+    const crow = ev.target.closest('.crow');
+    if (crow) return toggleComp(crow.dataset.comp);
+    if (state.copen && !ev.target.closest('#cField') && !ev.target.closest('#cResults') && !ev.target.closest('#cChips')) { state.copen = false; state.cquery = ''; const cq = document.getElementById('cq'); if (cq) cq.value = ''; showComps(); }
     const b = ev.target.closest('button');
     if (!b) return;
     const d = b.dataset;
@@ -296,15 +353,11 @@
     if (d.filter) { state.filter = d.filter; return render(); }
     if (d.lg) { state.tableLg = d.lg; return render(); }
     if (d.table) { state.tableLg = d.table; state.tab = 'table'; window.scrollTo(0, 0); return render(); }
-    if (d.addlg) { state.addLg = d.addlg; document.querySelectorAll('[data-addlg]').forEach(x => x.classList.toggle('on', x === b)); return showResults(); }
-    if (d.cup) {
-      S.cups = FD.CUPS.filter(c => (c === d.cup ? !S.cups.includes(c) : S.cups.includes(c)));
-      save(); FD.dropSnaps(); Object.values(state.clubs).forEach(c => { c.at = 0; }); warmed = false;
-      return render();
-    }
+    if (d.rmcomp) return toggleComp(d.rmcomp);
+    if (b.id === 'cClr') { ev.preventDefault(); const cq = document.getElementById('cq'); if (state.cquery) { state.cquery = ''; cq.value = ''; cq.focus(); } else { state.copen = false; cq.blur(); } return showComps(); }
     if (d.fav) { S.fav = d.fav; save(); return render(); }
     if (d.del) { if (S.teams.length < 2) return; S.teams = S.teams.filter(t => t.id !== d.del); if (S.fav === d.del) S.fav = S.teams[0].id; if (state.team === d.del) state.team = S.fav; save(); return render(); }
-    if (d.add) { S.teams.push({ id: d.add, league: state.addLg, name: d.addname, abbr: d.addabbr }); save(); state.query = ''; return render(); }
+    if (d.add) { S.teams.push({ id: d.add, league: d.addlg, name: d.addname, abbr: d.addabbr }); save(); state.query = ''; return render(); }
     if (d.settheme) { S.theme = d.settheme; save(); applyTheme(); return render(); }
     if (d.act === 'theme') { S.theme = S.theme === 'auto' ? 'light' : S.theme === 'light' ? 'dark' : 'auto'; save(); applyTheme(); b.innerHTML = S.theme === 'dark' ? I.moon : S.theme === 'light' ? I.sun : I.auto; return; }
     if (d.act === 'refresh') { if (state.busy) return; state.busy = true; b.classList.add('spin'); try { await render(true); } finally { state.busy = false; document.querySelectorAll('[data-act="refresh"]').forEach(x => x.classList.remove('spin')); } }

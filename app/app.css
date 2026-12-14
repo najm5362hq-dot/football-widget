@@ -165,3 +165,26 @@ a.tile:active, .hero:active { transform: scale(.985); }
 .sw i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
 .sw.on { background: var(--grad); }
 .sw.on i { transform: translateX(18px); }
+
+/* competitions */
+.kb { --s: 34px; width: var(--s); height: var(--s); border-radius: 50%; display: inline-grid; place-items: center; flex: none; color: #fff; }
+.kb svg, .kb .ic { width: calc(var(--s) * .55); height: calc(var(--s) * .55); fill: none; stroke: #fff; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.kb.league { background: #7C3AED; } .kb.cup { background: #D97706; } .kb.nation { background: #0D9488; }
+.search .clr { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; margin-right: -6px; }
+.search .clr svg { width: 15px; height: 15px; }
+.hide { display: none !important; }
+#cResults:empty { display: none; }
+#cResults { margin: 0 -4px; }
+.grp { font-size: 12px; font-weight: 700; color: var(--sub); margin: 8px 4px 2px; }
+.crow { height: 56px; padding: 0 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.crow:last-child { border-bottom: 0; }
+.crow .pk { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--hi); flex: none; }
+.crow .pk svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.crow.on .pk { background: var(--accent); }
+.crow.on .pk svg { stroke: #fff; }
+.cchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cchips:empty { display: none; }
+.cchip { height: 34px; border-radius: 17px; display: flex; align-items: center; gap: 7px; padding: 0 6px 0 5px; background: var(--hi); font-size: 14px; font-weight: 600; }
+.cchip .x { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--tile); }
+.cchip .x svg { width: 11px; height: 11px; fill: none; stroke: var(--sub); stroke-width: 2.6; stroke-linecap: round; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
