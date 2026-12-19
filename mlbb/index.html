@@ -81,10 +81,10 @@ textarea:focus{background:var(--card);box-shadow:0 0 0 3px var(--glow),0 0 0 1px
 html{--bg:#f2f8f6;--card:#ffffff;--soft:#e1efeb;--ink:#0d2a26;--mute:#5d7a74;--line:#dcebe6;--acc:#0e8f7e;--acc2:#e9a514;--accInk:#ffffff;--glow:rgba(14,143,126,.28);--done:#fff7e3;--hud:linear-gradient(135deg,#0e8f7e,#0b6e75)}
 header{padding-top:max(18px,env(safe-area-inset-top,0px))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font:700 clamp(30px,9vw,42px)/1 "Barlow Condensed",Inter,sans-serif;margin:0;text-transform:uppercase;color:var(--ink)}
+h1{font:700 24px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0;text-transform:uppercase;color:var(--ink)}
 .sub{margin:4px 0 0;color:var(--mute);font-size:15px}
 header .ib{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.hud{margin-top:18px;background:var(--hud);color:#fff;border-radius:24px;padding:16px;display:flex;align-items:center;gap:16px;box-shadow:0 14px 30px -14px var(--acc)}
+.hud{margin-top:14px;background:var(--hud);color:#fff;border-radius:24px;padding:16px;display:flex;align-items:center;gap:16px;box-shadow:0 14px 30px -14px var(--acc)}
 .ring{position:relative;width:104px;height:104px;flex:none}
 .ring svg{width:104px;height:104px;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:10}
@@ -129,7 +129,6 @@ header .ib{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0
     <div class="top">
       <div>
         <h1 id="ttl">MLBB hero challenge</h1>
-        <p class="sub">Every hero, one match each</p>
       </div>
       <button class="ib" id="openData" aria-label="Backup and restore" title="Backup and restore">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
