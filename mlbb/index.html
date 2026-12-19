@@ -27,14 +27,10 @@ img{max-width:100%;display:block}
 .ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none;transition:transform .1s}
 .ib:active{transform:scale(.94)}
 :focus-visible{outline:none;box-shadow:0 0 0 3px var(--glow)!important}
-.search{position:relative;margin-top:18px}
-.search svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--mute);pointer-events:none}
 #q{width:100%;height:52px;border:0;border-radius:16px;background:var(--soft);color:var(--ink);font:16px Inter,sans-serif;padding:0 52px 0 48px;outline:none;transition:box-shadow .15s,background .15s;-webkit-appearance:none;appearance:none}
 #q::placeholder{color:var(--mute)}
 #q:focus{background:var(--card);box-shadow:0 0 0 3px var(--glow),0 0 0 1px var(--acc) inset}
 #q::-webkit-search-cancel-button{display:none}
-#qx{position:absolute;right:4px;top:4px}
-#qx[hidden]{display:none}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 2px 4px;margin:0 -2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;display:flex;align-items:center;gap:7px;min-height:42px;padding:0 14px 0 8px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:500;white-space:nowrap}
@@ -151,6 +147,10 @@ header .ib{box-shadow:none}
 .st.w i{background:#1fae5b}.st.l i{background:#e3263c}
 .hudt .s2{font-size:13px;opacity:.75;margin-top:6px}
 
+.hbtns{display:flex;gap:8px}
+#refresh.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chips{padding-top:16px}
 </style>
 </head>
 <body>
@@ -160,22 +160,18 @@ header .ib{box-shadow:none}
       <div>
         <h1 id="ttl">MLBB hero challenge</h1>
       </div>
+      <div class="hbtns"><button class="ib" id="refresh" aria-label="Get the latest version" title="Get the latest version">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+      </button>
       <button class="ib" id="openData" aria-label="Backup and restore" title="Backup and restore">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-      </button>
+      </button></div>
     </div>
     <div id="hud"></div>
   </div>
 </header>
 
 <main class="wrap">
-  <div class="search">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" type="search" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search heroes">
-    <button class="ib" id="qx" hidden aria-label="Clear search" title="Clear search">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
-  </div>
   <div class="chips" id="chips" role="group" aria-label="Filter by role"></div>
   <div class="row2">
     <div class="seg" id="seg" role="group" aria-label="Filter by status">
@@ -424,7 +420,6 @@ function render() {
   if (view.sort === "order") rows.sort((a, b) => { const ia = played.indexOf(a.id), ib = played.indexOf(b.id); return (ia < 0 ? 1e4 : ia) - (ib < 0 ? 1e4 : ib) || a.name.localeCompare(b.name); });
   $("shown").textContent = rows.length + (rows.length === 1 ? " hero" : " heroes") + (view.status === "left" ? " left" : view.status === "played" ? " played" : "") + (view.role ? " in " + view.role : "");
   $("list").innerHTML = rows.length ? rows.map(rowHTML).join("") : `<div class="empty">No heroes here</div>`;
-  $("qx").hidden = !view.q;
   const onChip = document.querySelector("#chips .chip.on"), c = $("chips");
   c.scrollLeft = onChip && view.role ? onChip.offsetLeft - c.offsetLeft - 16 : 0;
   $("exp").value = played.map(id => BY[id].name + (results[id] ? " " + results[id] : "")).join(", ");
@@ -481,8 +476,6 @@ document.addEventListener("click", e => { if (pick && !e.target.closest(".row"))
 $("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; view.role = b.dataset.r; saveLocal(); render(); });
 $("seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; view.status = b.dataset.s; saveLocal(); render(); });
 $("sortBtn").addEventListener("click", () => { view.sort = view.sort === "order" ? "az" : "order"; saveLocal(); render(); toast(view.sort === "order" ? "Sorted by match order" : "Sorted A to Z", null); });
-$("q").addEventListener("input", e => { view.q = e.target.value; render(); });
-$("qx").addEventListener("click", () => { $("q").value = ""; view.q = ""; render(); $("q").focus(); });
 $("undo").addEventListener("click", () => { if (!undoState) return; played = undoState.played; results = undoState.results; undoState = null; pick = ""; $("toast").classList.remove("show"); save(); render(); });
 
 const sheet = $("sheet");
@@ -517,6 +510,19 @@ render();
 }
 </script>
 <script>
+document.getElementById("refresh").addEventListener("click", async e => {
+  const b = e.currentTarget; if (b.classList.contains("spin")) return;
+  b.classList.add("spin");
+  try {
+    const r = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (r) {
+      await r.update();
+      const w = r.installing || r.waiting;
+      if (w) await new Promise(ok => { const t = setTimeout(ok, 15000); w.addEventListener("statechange", () => { if (w.state === "activated" || w.state === "redundant") { clearTimeout(t); ok(); } }); if (r.waiting) r.waiting.postMessage("skip"); });
+    }
+  } catch (err) {}
+  location.reload();
+});
 if ("serviceWorker" in navigator) addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
 </script>
 </body>
