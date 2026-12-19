@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MLBB hero challenge</title>
-<meta name="theme-color" content="#0e8f7e">
+<meta name="theme-color" content="#0b0507">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Hero Challenge">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -77,8 +77,8 @@ textarea:focus{background:var(--card);box-shadow:0 0 0 3px var(--glow),0 0 0 1px
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ===== Light colour sets ===== */
-:root{color-scheme:light;--disp:"Barlow Condensed",Inter,sans-serif}
-html{--bg:#f2f8f6;--card:#ffffff;--soft:#e1efeb;--ink:#0d2a26;--mute:#5d7a74;--line:#dcebe6;--acc:#0e8f7e;--acc2:#e9a514;--accInk:#ffffff;--glow:rgba(14,143,126,.28);--done:#fff7e3;--hud:linear-gradient(135deg,#0e8f7e,#0b6e75)}
+:root{color-scheme:dark;--disp:"Barlow Condensed",Inter,sans-serif}
+html{--bg:#0b0507;--card:#160a0e;--soft:#231116;--ink:#f8ecee;--mute:#a7868d;--line:#2c161c;--acc:#e3263c;--acc2:#e3263c;--accInk:#ffffff;--glow:rgba(227,38,60,.35);--done:#250c12;--hud:radial-gradient(120% 150% at 25% 35%,#6a0f1e 0%,#2d060e 55%,#120306 100%)}
 header{padding-top:max(18px,env(safe-area-inset-top,0px))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 h1{font:700 24px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0;text-transform:uppercase;color:var(--ink)}
@@ -109,7 +109,7 @@ header .ib{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0
 .hero.p .ck{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 
 /* list: one grouped panel with round portraits */
-#list{background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 1px 2px rgba(13,42,38,.06)}
+#list{background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
 .hero{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 14px;border-top:1px solid var(--line);transition:background .15s}
 .hero:first-child{border-top:0}
 .hero:active{background:var(--soft)}
@@ -118,8 +118,14 @@ header .ib{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0
 .hero .t{flex:1;display:flex;flex-direction:column;gap:5px}
 .hero.p{background:var(--done)}
 .hero.p .pic{background:var(--acc2)}
-.hero .m{color:#b67d00}
-.hero.p .ck{background:var(--acc2);border-color:var(--acc2);color:#3a2600}
+.hero .m{color:#ff6b72}
+.hero.p .ck{background:var(--acc2);border-color:var(--acc2);color:#fff;box-shadow:0 0 12px rgba(255,40,60,.7)}
+.hero.p .pic{box-shadow:0 0 10px rgba(255,40,60,.6)}
+.hud{box-shadow:0 0 0 1px rgba(255,70,80,.22),0 18px 40px -16px rgba(227,38,60,.75)}
+.ring .bgc{stroke:rgba(255,120,130,.18)}
+.ring .fg{stroke:#ff4555;filter:drop-shadow(0 0 6px rgba(255,40,60,.9))}
+.ring b{text-shadow:0 0 14px rgba(255,80,90,.8)}
+header .ib{box-shadow:none}
 
 </style>
 </head>
