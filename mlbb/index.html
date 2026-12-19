@@ -127,6 +127,30 @@ header .ib{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0
 .ring b{text-shadow:0 0 14px rgba(255,80,90,.8)}
 header .ib{box-shadow:none}
 
+/* win or loss */
+.row{position:relative;overflow:hidden;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .hero{border-top:0;position:relative;z-index:1;background:var(--card);transition:transform .28s cubic-bezier(.2,.8,.2,1),background .15s}
+.row .hero.p{background:var(--done)}
+.row.pick .hero{transform:translateX(-178px)}
+.wlbar{position:absolute;inset:0 0 0 auto;width:178px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:12px;background:var(--soft)}
+.wlb{width:50px;height:50px;border-radius:50%;font:700 22px/1 "Barlow Condensed",Inter,sans-serif;color:#fff;display:grid;place-items:center;transition:transform .1s}
+.wlb:active{transform:scale(.92)}
+.wlb.w{background:#1fae5b;box-shadow:0 0 16px rgba(31,174,91,.55)}
+.wlb.l{background:#e3263c;box-shadow:0 0 16px rgba(227,38,60,.6)}
+.wlb.x{width:42px;height:42px;background:var(--card);color:var(--mute);box-shadow:none}
+.res{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 "Barlow Condensed",Inter,sans-serif;flex:none}
+.res.w{background:#1fae5b;color:#fff;box-shadow:0 0 10px rgba(31,174,91,.5)}
+.res.l{background:#e3263c;color:#fff;box-shadow:0 0 10px rgba(227,38,60,.55)}
+.res.n{border:2px dashed #5a3a42;color:var(--mute);font-size:15px}
+.hudt .lab{font-size:13px;opacity:.8;text-transform:uppercase;letter-spacing:.06em}
+.hudt .wr{font:700 40px/1 "Barlow Condensed",Inter,sans-serif;margin-top:2px;text-shadow:0 0 16px rgba(255,80,90,.6)}
+.wl2{display:flex;gap:8px;margin-top:8px}
+.st{display:flex;align-items:center;gap:6px;font:700 18px/1 "Barlow Condensed",Inter,sans-serif;background:rgba(255,255,255,.08);border-radius:99px;padding:3px 10px 3px 3px}
+.st i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:14px;color:#fff}
+.st.w i{background:#1fae5b}.st.l i{background:#e3263c}
+.hudt .s2{font-size:13px;opacity:.75;margin-top:6px}
+
 </style>
 </head>
 <body>
@@ -175,7 +199,7 @@ header .ib{box-shadow:none}
     <div class="top"><h2 id="dataTitle">Backup and restore</h2>
       <button class="ib" id="closeData" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <label for="exp">Your played heroes</label>
-    <p>In match order. Copy this to keep a backup or move it to another device.</p>
+    <p>In match order, with W or L after each hero. Copy this to keep a backup or move it to another device.</p>
     <textarea id="exp" readonly></textarea>
     <div class="act"><button class="ib pr" id="copy" aria-label="Copy list" title="Copy list"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a3 3 0 0 1 3-3h9"/></svg></button><span id="copyMsg"></span></div>
     <label for="imp">Restore from a backup</label>
@@ -187,6 +211,7 @@ header .ib{box-shadow:none}
     <div class="act"><button class="ib dg" id="reset" aria-label="Clear all ticks" title="Clear all ticks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button></div>
   </div>
 </div>
+
 
 <script>
 {
@@ -345,34 +370,43 @@ const LS = "mlbb-challenge-v1";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 let played = SEED.slice();
+let results = {};
+let pick = "";
 let view = { role: "", status: "all", q: "", sort: "order" };
-try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s && Array.isArray(s.played)) played = s.played.filter(id => BY[id]); if (s && s.view) view = Object.assign(view, s.view, { q: "", sort: "order" }); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s && Array.isArray(s.played)) played = s.played.filter(id => BY[id]); if (s && s.results && typeof s.results === "object") for (const k in s.results) if (BY[k] && (s.results[k] === "W" || s.results[k] === "L")) results[k] = s.results[k]; if (s && s.view) view = Object.assign(view, s.view, { q: "", sort: "order" }); } catch (e) {}
 
 const $ = id => document.getElementById(id);
-function saveLocal() { try { localStorage.setItem(LS, JSON.stringify({ played, view: { role: view.role, status: view.status, sort: view.sort } })); } catch (e) {} }
+function saveLocal() { try { localStorage.setItem(LS, JSON.stringify({ played, results, view: { role: view.role, status: view.status, sort: view.sort } })); } catch (e) {} }
 function save() { saveLocal(); }
 const isP = id => played.includes(id);
 const roleTxt = h => h.roles.join(" / ");
 
 
 function renderHud(n, total) {
-  const pc = total ? Math.round(n / total * 100) : 0;
-  const next = n >= total ? "All heroes played" : "Next: match " + (n + 1);
-  {
-    const C = 2 * Math.PI * 47, off = C * (1 - n / total);
-    const recent = played.slice(-6).reverse();
-    $("hud").innerHTML = `<div class="hud"><div class="ring" role="progressbar" aria-label="Heroes played" aria-valuenow="${n}" aria-valuemax="${total}"><svg viewBox="0 0 104 104"><circle class="bgc" cx="52" cy="52" r="47"/><circle class="fg" cx="52" cy="52" r="47" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><div class="in"><div><b>${n}</b><span>of ${total}</span></div></div></div>
-      <div class="hudt"><div class="k">${pc}% done</div><div class="s">${next}</div>${recent.length ? `<div class="faces">${recent.map(id => `<img src="${img(id)}" alt="${esc(BY[id].name)}">`).join("")}</div>` : ""}</div></div>`;
-  }
+  const C = 2 * Math.PI * 47, off = C * (1 - n / total);
+  const w = played.filter(id => results[id] === "W").length, l = played.filter(id => results[id] === "L").length;
+  const open = n - w - l, rate = w + l ? Math.round(w / (w + l) * 100) + "%" : "--";
+  $("hud").innerHTML = `<div class="hud"><div class="ring" role="progressbar" aria-label="Heroes played" aria-valuenow="${n}" aria-valuemax="${total}"><svg viewBox="0 0 104 104"><circle class="bgc" cx="52" cy="52" r="47"/><circle class="fg" cx="52" cy="52" r="47" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><div class="in"><div><b>${n}</b><span>of ${total}</span></div></div></div>
+    <div class="hudt"><div class="lab">Win rate</div><div class="wr">${rate}</div><div class="wl2"><span class="st w" aria-label="${w} wins"><i>W</i>${w}</span><span class="st l" aria-label="${l} losses"><i>L</i>${l}</span></div>${open ? `<div class="s2">${open} without a result</div>` : ""}</div></div>`;
 }
 
+function resHTML(id) {
+  const r = results[id];
+  return r ? `<span class="res ${r === "W" ? "w" : "l"}" aria-hidden="true">${r}</span>` : `<span class="res n" aria-hidden="true">?</span>`;
+}
+const UNTICK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>';
+function rowHTML(h) {
+  const bar = pick === h.id ? `<div class="wlbar"><button class="wlb x" data-act="untick" aria-label="Untick ${esc(h.name)}" title="Untick">${UNTICK}</button><button class="wlb w" data-act="W" aria-label="Win">W</button><button class="wlb l" data-act="L" aria-label="Loss">L</button></div>` : "";
+  return `<div class="row" data-row="${h.id}">${bar}${heroHTML(h)}</div>`;
+}
 function heroHTML(h) {
   const p = isP(h.id), m = played.indexOf(h.id) + 1;
-  const label = `${esc(h.name)}, ${esc(roleTxt(h))}${p ? ", played in match " + m : ", not played"}`;
+  const rr = results[h.id] === "W" ? ", win" : results[h.id] === "L" ? ", loss" : "";
+  const label = `${esc(h.name)}, ${esc(roleTxt(h))}${p ? ", played in match " + m + rr : ", not played"}`;
   return `<button class="hero${p ? " p" : ""}" data-id="${h.id}" aria-pressed="${p}" aria-label="${label}">
     <span class="pic"><img src="${img(h.id)}" alt="" loading="lazy"></span>
     <span class="t"><span class="n">${esc(h.name)}</span><span class="r">${h.roles.map(r => `<span class="pill ${r.toLowerCase()}">${svgI(r, 12)}${r}</span>`).join("")}</span></span>
-    ${p ? `<span class="m">#${m}</span>` : ""}<span class="ck">${CHECK}</span>
+    ${p ? `<span class="m">#${m}</span>` : ""}${p ? resHTML(h.id) : ""}<span class="ck">${CHECK}</span>
   </button>`;
 }
 
@@ -389,56 +423,93 @@ function render() {
   let rows = HEROES.filter(h => (!view.role || h.roles.includes(view.role)) && (view.status === "all" || (view.status === "played") === isP(h.id)) && (!q || h.id.includes(q)));
   if (view.sort === "order") rows.sort((a, b) => { const ia = played.indexOf(a.id), ib = played.indexOf(b.id); return (ia < 0 ? 1e4 : ia) - (ib < 0 ? 1e4 : ib) || a.name.localeCompare(b.name); });
   $("shown").textContent = rows.length + (rows.length === 1 ? " hero" : " heroes") + (view.status === "left" ? " left" : view.status === "played" ? " played" : "") + (view.role ? " in " + view.role : "");
-  $("list").innerHTML = rows.length ? rows.map(heroHTML).join("") : `<div class="empty">No heroes here</div>`;
+  $("list").innerHTML = rows.length ? rows.map(rowHTML).join("") : `<div class="empty">No heroes here</div>`;
   $("qx").hidden = !view.q;
   const onChip = document.querySelector("#chips .chip.on"), c = $("chips");
   c.scrollLeft = onChip && view.role ? onChip.offsetLeft - c.offsetLeft - 16 : 0;
-  $("exp").value = played.map(id => BY[id].name).join(", ");
+  $("exp").value = played.map(id => BY[id].name + (results[id] ? " " + results[id] : "")).join(", ");
 }
 
 let undoState = null, toastT = null;
+const snap = () => ({ played: played.slice(), results: Object.assign({}, results) });
 function toast(msg, prev) {
-  undoState = prev ? prev.slice() : null;
+  undoState = prev || null;
   $("toastTxt").textContent = msg; $("undo").hidden = !undoState;
   $("toast").classList.add("show");
   clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), 4500);
 }
-function toggle(id) {
-  const prev = played.slice();
-  if (isP(id)) { played = played.filter(x => x !== id); toast(BY[id].name + " unticked", prev); }
-  else { played.push(id); toast(BY[id].name + " ticked for match " + played.length, prev); }
-  save(); render();
+function openPick(id) {
+  pick = id;
+  render();
+  const r = document.querySelector(`.row[data-row="${id}"]`);
+  if (r) { r.offsetWidth; requestAnimationFrame(() => r.classList.add("pick")); }
+}
+function closePick() {
+  if (!pick) return;
+  const r = document.querySelector(`.row[data-row="${pick}"]`); pick = "";
+  if (r) { r.classList.remove("pick"); setTimeout(render, 280); } else render();
+}
+function tick(id) {
+  const prev = snap();
+  played.push(id); delete results[id];
+  save(); render(); toast(BY[id].name + " ticked for match " + played.length, prev);
+  openPick(id);
+}
+function untick(id) {
+  const prev = snap();
+  played = played.filter(x => x !== id); delete results[id];
+  pick = "";
+  save(); render(); toast(BY[id].name + " unticked", prev);
+}
+function setRes(id, r) {
+  const prev = snap();
+  results[id] = r; save();
+  toast("Match " + (played.indexOf(id) + 1) + ": " + BY[id].name + (r === "W" ? " win" : " loss"), prev);
+  closePick();
 }
 
-$("list").addEventListener("click", e => { const b = e.target.closest(".hero"); if (b) toggle(b.dataset.id); });
+$("list").addEventListener("click", e => {
+  const a = e.target.closest("[data-act]");
+  if (a) { const id = a.closest(".row").dataset.row; if (a.dataset.act === "untick") untick(id); else setRes(id, a.dataset.act); return; }
+  const b = e.target.closest(".hero"); if (!b) return;
+  const id = b.dataset.id;
+  if (pick) { closePick(); return; }
+  if (isP(id)) openPick(id); else tick(id);
+});
+document.addEventListener("click", e => { if (pick && !e.target.closest(".row")) closePick(); });
+
 $("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; view.role = b.dataset.r; saveLocal(); render(); });
 $("seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; view.status = b.dataset.s; saveLocal(); render(); });
 $("sortBtn").addEventListener("click", () => { view.sort = view.sort === "order" ? "az" : "order"; saveLocal(); render(); toast(view.sort === "order" ? "Sorted by match order" : "Sorted A to Z", null); });
 $("q").addEventListener("input", e => { view.q = e.target.value; render(); });
 $("qx").addEventListener("click", () => { $("q").value = ""; view.q = ""; render(); $("q").focus(); });
-$("undo").addEventListener("click", () => { if (!undoState) return; played = undoState; undoState = null; $("toast").classList.remove("show"); save(); render(); });
+$("undo").addEventListener("click", () => { if (!undoState) return; played = undoState.played; results = undoState.results; undoState = null; pick = ""; $("toast").classList.remove("show"); save(); render(); });
 
 const sheet = $("sheet");
 $("openData").addEventListener("click", () => { $("copyMsg").textContent = ""; $("impMsg").textContent = ""; sheet.hidden = false; });
 $("closeData").addEventListener("click", () => { sheet.hidden = true; });
 sheet.addEventListener("click", e => { if (e.target === sheet) sheet.hidden = true; });
-document.addEventListener("keydown", e => { if (e.key === "Escape") sheet.hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { sheet.hidden = true; closePick(); } });
 $("copy").addEventListener("click", () => {
   const t = $("exp").value;
   const done = ok => { $("copyMsg").textContent = ok ? "Copied" : "Select the text and copy it"; };
   try { navigator.clipboard.writeText(t).then(() => done(true), () => { $("exp").select(); done(false); }); } catch (e) { $("exp").select(); done(false); }
 });
 $("doImp").addEventListener("click", () => {
-  const parts = $("imp").value.split(/[,\n;]+/).map(s => idOf(s)).filter(Boolean);
-  const next = [], miss = [];
-  for (const p of parts) { if (BY[p]) { if (!next.includes(p)) next.push(p); } else miss.push(p); }
+  const parts = $("imp").value.split(/[,\n;]+/).map(s => s.trim()).filter(Boolean);
+  const next = [], res = {}, miss = [];
+  for (const raw of parts) {
+    let id = idOf(raw), r = "";
+    if (!BY[id]) { const mm = raw.match(/^(.*?)[\s(:\-]+([WL])\)?$/i); if (mm && BY[idOf(mm[1])]) { id = idOf(mm[1]); r = mm[2].toUpperCase(); } }
+    if (BY[id]) { if (!next.includes(id)) next.push(id); if (r) res[id] = r; } else miss.push(raw);
+  }
   if (!next.length) { $("impMsg").textContent = "No hero names found"; return; }
-  const prev = played.slice(); played = next; save(); render();
+  const prev = snap(); played = next; results = res; save(); render();
   $("imp").value = "";
   $("impMsg").textContent = next.length + " heroes restored" + (miss.length ? ", " + miss.length + " names not matched" : "");
   toast("Restored " + next.length + " heroes", prev);
 });
-$("reset").addEventListener("click", () => { if (!played.length) return; const prev = played.slice(); played = []; save(); render(); sheet.hidden = true; toast("All ticks cleared", prev); });
+$("reset").addEventListener("click", () => { if (!played.length) return; const prev = snap(); played = []; results = {}; save(); render(); sheet.hidden = true; toast("All ticks cleared", prev); });
 
 
 render();
