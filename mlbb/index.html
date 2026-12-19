@@ -368,6 +368,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 let played = SEED.slice();
 let results = {};
 let pick = "";
+let hold = ""; // just ticked: stays in place until its result is set
 let view = { role: "", status: "all", q: "", sort: "order" };
 try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s && Array.isArray(s.played)) played = s.played.filter(id => BY[id]); if (s && s.results && typeof s.results === "object") for (const k in s.results) if (BY[k] && (s.results[k] === "W" || s.results[k] === "L")) results[k] = s.results[k]; if (s && s.view) view = Object.assign(view, s.view, { q: "", sort: "order" }); } catch (e) {}
 
@@ -416,8 +417,8 @@ function render() {
   $("sortBtn").classList.toggle("on", view.sort === "order");
   $("sortBtn").setAttribute("aria-pressed", view.sort === "order");
   const q = view.q.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-  let rows = HEROES.filter(h => (!view.role || h.roles.includes(view.role)) && (view.status === "all" || (view.status === "played") === isP(h.id)) && (!q || h.id.includes(q)));
-  if (view.sort === "order") rows.sort((a, b) => { const ia = played.indexOf(a.id), ib = played.indexOf(b.id); return (ia < 0 ? 1e4 : ia) - (ib < 0 ? 1e4 : ib) || a.name.localeCompare(b.name); });
+  let rows = HEROES.filter(h => (!view.role || h.roles.includes(view.role)) && (view.status === "all" || h.id === hold || (view.status === "played") === isP(h.id)) && (!q || h.id.includes(q)));
+  if (view.sort === "order") rows.sort((a, b) => { const ia = a.id === hold ? -1 : played.indexOf(a.id), ib = b.id === hold ? -1 : played.indexOf(b.id); return (ia < 0 ? 1e4 : ia) - (ib < 0 ? 1e4 : ib) || a.name.localeCompare(b.name); });
   $("shown").textContent = rows.length + (rows.length === 1 ? " hero" : " heroes") + (view.status === "left" ? " left" : view.status === "played" ? " played" : "") + (view.role ? " in " + view.role : "");
   $("list").innerHTML = rows.length ? rows.map(rowHTML).join("") : `<div class="empty">No heroes here</div>`;
   const onChip = document.querySelector("#chips .chip.on"), c = $("chips");
@@ -441,19 +442,19 @@ function openPick(id) {
 }
 function closePick() {
   if (!pick) return;
-  const r = document.querySelector(`.row[data-row="${pick}"]`); pick = "";
+  const r = document.querySelector(`.row[data-row="${pick}"]`); pick = ""; hold = "";
   if (r) { r.classList.remove("pick"); setTimeout(render, 280); } else render();
 }
 function tick(id) {
   const prev = snap();
-  played.push(id); delete results[id];
+  played.push(id); delete results[id]; hold = id;
   save(); render(); toast(BY[id].name + " ticked for match " + played.length, prev);
   openPick(id);
 }
 function untick(id) {
   const prev = snap();
   played = played.filter(x => x !== id); delete results[id];
-  pick = "";
+  pick = ""; hold = "";
   save(); render(); toast(BY[id].name + " unticked", prev);
 }
 function setRes(id, r) {
@@ -476,7 +477,7 @@ document.addEventListener("click", e => { if (pick && !e.target.closest(".row"))
 $("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; view.role = b.dataset.r; saveLocal(); render(); });
 $("seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; view.status = b.dataset.s; saveLocal(); render(); });
 $("sortBtn").addEventListener("click", () => { view.sort = view.sort === "order" ? "az" : "order"; saveLocal(); render(); toast(view.sort === "order" ? "Sorted by match order" : "Sorted A to Z", null); });
-$("undo").addEventListener("click", () => { if (!undoState) return; played = undoState.played; results = undoState.results; undoState = null; pick = ""; $("toast").classList.remove("show"); save(); render(); });
+$("undo").addEventListener("click", () => { if (!undoState) return; played = undoState.played; results = undoState.results; undoState = null; pick = ""; hold = ""; $("toast").classList.remove("show"); save(); render(); });
 
 const sheet = $("sheet");
 $("openData").addEventListener("click", () => { $("copyMsg").textContent = ""; $("impMsg").textContent = ""; sheet.hidden = false; });
